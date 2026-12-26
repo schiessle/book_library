@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * SPDX-FileCopyrightText: 2026 Bjoern Schiessle
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\EbookLibrary\Migration;
+
+use Closure;
+use OCP\DB\ISchemaWrapper;
+use OCP\DB\Types;
+use OCP\Migration\IOutput;
+use OCP\Migration\SimpleMigrationStep;
+
+/**
+ * Index of the books found in the users' library folders. The files are the
+ * source of truth for the metadata, this table caches it. The reading status,
+ * the "Up next" list and the rating are only stored here.
+ */
+class Version1000Date20261224000000 extends SimpleMigrationStep {
+	#[\Override]
+	public function changeSchema(IOutput $output, Closure $schemaClosure, array $options): ?ISchemaWrapper {
+		/** @var ISchemaWrapper $schema */
+		$schema = $schemaClosure();
+
+		if ($schema->hasTable('ebooklib_books')) {
+			return null;
+		}
+
+		$table = $schema->createTable('ebooklib_books');
+		$table->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
+		$table->addColumn('user_id', Types::STRING, ['notnull' => true, 'length' => 64]);
+		$table->addColumn('file_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
+		$table->addColumn('title', Types::STRING, ['notnull' => false, 'length' => 512]);
+		// display string, e.g. "Terry Pratchett, Neil Gaiman"
+		$table->addColumn('author', Types::STRING, ['notnull' => false, 'length' => 512]);
+		// JSON list of {name, sortName}
+		$table->addColumn('authors', Types::TEXT, ['notnull' => false]);
+		$table->addColumn('language', Types::STRING, ['notnull' => false, 'length' => 32]);
+		$table->addColumn('publisher', Types::STRING, ['notnull' => false, 'length' => 512]);
+		$table->addColumn('published', Types::STRING, ['notnull' => false, 'length' => 64]);
+		$table->addColumn('description', Types::TEXT, ['notnull' => false]);
+		$table->addColumn('has_cover', Types::BOOLEAN, ['notnull' => false, 'default' => false]);
+		$table->addColumn('file_mtime', Types::BIGINT, ['notnull' => true, 'default' => 0]);
+		$table->addColumn('added_at', Types::BIGINT, ['notnull' => true, 'default' => 0]);
+		$table->addColumn('status', Types::STRING, ['notnull' => true, 'length' => 16, 'default' => 'unread']);
+		$table->addColumn('finished_at', Types::BIGINT, ['notnull' => false]);
+		// position in the "Up next" list, null if the book is not in it
+		$table->addColumn('up_next', Types::INTEGER, ['notnull' => false]);
+		// 1 to 5 stars, null if not rated
+		$table->addColumn('rating', Types::SMALLINT, ['notnull' => false]);
+		$table->setPrimaryKey(['id']);
+		$table->addUniqueIndex(['user_id', 'file_id'], 'ebooklib_user_file');
+		return $schema;
+	}
+}

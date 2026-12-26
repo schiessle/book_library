@@ -1,0 +1,363 @@
+/*!
+ * SPDX-FileCopyrightText: 2026 Bjoern Schiessle
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+import { showError, showSuccess } from '@nextcloud/dialogs'
+import { computed, reactive } from 'vue'
+import { authorKey, authorSortName, compareNames, indexLetter } from './authors.js'
+import { n, t } from './l10n.js'
+import logger from './logger.js'
+import * as api from './services/api.js'
+import { STATUS_DNF, STATUS_READ, STATUS_READING, STATUS_UNREAD } from './status.js'
+
+export const state = reactive({
+	loading: true,
+	loaded: false,
+	libraryPath: '',
+	books: [],
+	shelves: [],
+	tags: [],
+	availableTags: [],
+	pending: 0,
+	/** EPUB files which are not in a book folder yet, see organizeLibrary() */
+	looseFiles: [],
+	uploads: [],
+	/** id of the book the "Rate the book" dialog is shown for */
+	ratingBookId: null,
+})
+
+export const booksById = computed(() => new Map(state.books.map((book) => [book.id, book])))
+
+export const recentBooks = computed(() => [...state.books].sort((a, b) => b.addedAt - a.addedAt))
+
+const byTitle = (a, b) => compareNames(a.title, b.title)
+
+export const readingBooks = computed(() => state.books.filter((book) => book.status === STATUS_READING).sort(byTitle))
+
+/** the "Up next" list in the order chosen by the user */
+export const upNextBooks = computed(() => state.books
+	.filter((book) => book.upNext !== null && book.upNext !== undefined)
+	.sort((a, b) => a.upNext - b.upNext))
+
+export const readBooks = computed(() => state.books
+	.filter((book) => book.status === STATUS_READ)
+	.sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0)))
+
+export const dnfBooks = computed(() => state.books.filter((book) => book.status === STATUS_DNF).sort(byTitle))
+
+/**
+ * All authors of the library with their books, sorted by last name
+ */
+export const authors = computed(() => {
+	const byKey = new Map()
+	for (const book of state.books) {
+		for (const author of book.authors ?? []) {
+			const key = authorKey(author.name)
+			let entry = byKey.get(key)
+			if (!entry) {
+				entry = { key, name: author.name, sortName: null, books: [] }
+				byKey.set(key, entry)
+			}
+			entry.sortName ??= author.sortName
+			entry.books.push(book)
+		}
+	}
+	return [...byKey.values()]
+		.map((entry) => {
+			const sortName = authorSortName(entry)
+			return { ...entry, sortName, letter: indexLetter(sortName) }
+		})
+		.sort((a, b) => compareNames(a.sortName, b.sortName))
+})
+
+export const authorsByKey = computed(() => new Map(authors.value.map((author) => [author.key, author])))
+
+/**
+ * Show the library returned by the server
+ *
+ * @param {object} library books, shelves, tags and indexing state
+ */
+function applyLibrary(library) {
+	Object.assign(state, {
+		libraryPath: library.libraryPath,
+		books: library.books,
+		shelves: library.shelves,
+		tags: library.tags,
+		availableTags: library.availableTags,
+		pending: library.pending,
+		looseFiles: library.looseFiles,
+		loaded: true,
+	})
+}
+
+let indexing = null
+
+/**
+ * Let the server index new and changed books. Every request handles a
+ * limited number of books, so we repeat until nothing is pending. Only one
+ * run at a time.
+ */
+function indexLibrary() {
+	indexing ??= (async () => {
+		try {
+			let library
+			do {
+				const before = state.pending
+				library = await api.indexLibrary()
+				applyLibrary(library)
+				if (library.pending > 0 && library.pending >= before) {
+					break // no progress, don't loop forever
+				}
+			} while (library.pending > 0)
+		} catch (error) {
+			logger.error('Could not index the library', { error })
+			showError(api.errorMessage(error, t('Could not read the metadata of all books')))
+		} finally {
+			indexing = null
+		}
+	})()
+	return indexing
+}
+
+/**
+ * Load the library and index new books if needed
+ */
+export async function loadLibrary() {
+	state.loading = true
+	let library
+	try {
+		library = await api.fetchLibrary()
+		applyLibrary(library)
+	} catch (error) {
+		logger.error('Could not load the library', { error })
+		showError(api.errorMessage(error, t('Could not load your library')))
+		return
+	} finally {
+		state.loading = false
+	}
+	if (library.pending > 0 || library.removed > 0) {
+		await indexLibrary()
+	}
+}
+
+/**
+ * Move the EPUB files which are not in a book folder yet into folders of
+ * their own, so they show up in the library
+ */
+export async function organizeLibrary() {
+	try {
+		applyLibrary(await api.organizeLibrary())
+		await indexLibrary()
+	} catch (error) {
+		showError(api.errorMessage(error, t('Could not move the files')))
+	}
+}
+
+/**
+ * Replace a book in the list, or add it if it is new
+ *
+ * @param {object} book the book as returned by the server
+ */
+function replaceBook(book) {
+	const index = state.books.findIndex((b) => b.id === book.id)
+	if (index === -1) {
+		state.books.push(book)
+	} else {
+		state.books.splice(index, 1, book)
+	}
+}
+
+/**
+ * Upload epub files, one after another
+ *
+ * @param {File[]} files the files to upload
+ * @param {string|null} shelf shelf to put the books on
+ */
+export async function uploadBooks(files, shelf = null) {
+	const epubs = [...files].filter((file) => file.name.toLowerCase().endsWith('.epub'))
+	if (epubs.length < files.length) {
+		showError(t('Only EPUB files can be added'))
+	}
+	const uploads = epubs.map((file) => reactive({ name: file.name, progress: 0, file }))
+	state.uploads.push(...uploads)
+	let added = 0
+	for (const upload of uploads) {
+		try {
+			const book = await api.uploadBook(upload.file, shelf, (event) => {
+				upload.progress = event.total ? Math.round(event.loaded / event.total * 100) : 0
+			})
+			replaceBook(book)
+			added++
+		} catch (error) {
+			showError(api.errorMessage(error, t('Could not add {name}', { name: upload.name })))
+		} finally {
+			state.uploads.splice(state.uploads.indexOf(upload), 1)
+		}
+	}
+	if (added > 0) {
+		showSuccess(n('Added {count} book', 'Added {count} books', added, { count: added }))
+		// the shelves might have changed
+		await loadLibrary()
+	}
+}
+
+/**
+ * Change title, authors, shelf or tags of a book
+ *
+ * @param {number} id the book id
+ * @param {object} changes the changed fields
+ */
+export async function updateBook(id, changes) {
+	try {
+		const book = await api.updateBook(id, changes)
+		replaceBook(book)
+		if ('shelf' in changes || 'tags' in changes || 'authors' in changes) {
+			await loadLibrary()
+		}
+		return book
+	} catch (error) {
+		showError(api.errorMessage(error, t('Could not update the book')))
+		throw error
+	}
+}
+
+/**
+ * Update the reading status, the "Up next" flag or the rating. The change is
+ * shown right away and reverted if saving fails. Marking a book as read asks
+ * for a rating.
+ *
+ * @param {object} book the book
+ * @param {object} changes status, finishedAt, upNext and/or rating
+ */
+export async function updateReading(book, changes) {
+	const previous = { status: book.status, finishedAt: book.finishedAt, upNext: book.upNext, rating: book.rating }
+	const optimistic = { ...book }
+	const justFinished = changes.status === STATUS_READ && book.status !== STATUS_READ
+	if ('rating' in changes) {
+		optimistic.rating = changes.rating
+	}
+	if ('status' in changes) {
+		optimistic.status = changes.status
+		optimistic.finishedAt = changes.status === STATUS_READ ? Math.floor(Date.now() / 1000) : null
+		if (changes.status !== STATUS_UNREAD) {
+			optimistic.upNext = null
+		}
+	}
+	if ('finishedAt' in changes) {
+		optimistic.finishedAt = changes.finishedAt
+	}
+	if ('upNext' in changes) {
+		const max = Math.max(-1, ...upNextBooks.value.map((b) => b.upNext))
+		optimistic.upNext = changes.upNext ? (book.upNext ?? max + 1) : null
+	}
+	replaceBook(optimistic)
+	if (justFinished) {
+		state.ratingBookId = book.id
+	}
+	try {
+		replaceBook(await api.updateBook(book.id, changes))
+	} catch (error) {
+		replaceBook({ ...optimistic, ...previous })
+		if (justFinished && state.ratingBookId === book.id) {
+			state.ratingBookId = null
+		}
+		const fallback = 'rating' in changes ? t('Could not save the rating') : t('Could not save the reading status')
+		showError(api.errorMessage(error, fallback))
+	}
+}
+
+/**
+ * Save a new order of the "Up next" list
+ *
+ * @param {number[]} ids book ids in the new order
+ */
+export async function reorderUpNext(ids) {
+	ids.forEach((id, index) => {
+		const book = booksById.value.get(id)
+		if (book) {
+			book.upNext = index
+		}
+	})
+	try {
+		await api.reorderUpNext(ids)
+	} catch (error) {
+		showError(api.errorMessage(error, t('Could not save the order')))
+		await loadLibrary()
+	}
+}
+
+/**
+ * Move a book with its folder to the trash bin
+ *
+ * @param {object} book the book
+ */
+export async function deleteBook(book) {
+	try {
+		await api.deleteBook(book.id)
+		state.books = state.books.filter((b) => b.id !== book.id)
+		showSuccess(t('"{title}" was moved to the trash bin', { title: book.title }))
+		await loadLibrary()
+	} catch (error) {
+		showError(api.errorMessage(error, t('Could not delete the book')))
+	}
+}
+
+/**
+ * @param {string} name name of the new shelf
+ * @return {Promise<boolean>} whether the shelf was created
+ */
+export async function createShelf(name) {
+	try {
+		await api.createShelf(name)
+		await loadLibrary()
+		return true
+	} catch (error) {
+		showError(api.errorMessage(error, t('Could not create the shelf')))
+		return false
+	}
+}
+
+/**
+ * @param {string} name current name of the shelf
+ * @param {string} newName new name of the shelf
+ * @return {Promise<boolean>} whether the shelf was renamed
+ */
+export async function renameShelf(name, newName) {
+	try {
+		await api.renameShelf(name, newName)
+		await loadLibrary()
+		return true
+	} catch (error) {
+		showError(api.errorMessage(error, t('Could not rename the shelf')))
+		return false
+	}
+}
+
+/**
+ * @param {string} name name of the empty shelf to delete
+ * @return {Promise<boolean>} whether the shelf was deleted
+ */
+export async function deleteShelf(name) {
+	try {
+		await api.deleteShelf(name)
+		await loadLibrary()
+		return true
+	} catch (error) {
+		showError(api.errorMessage(error, t('Could not delete the shelf')))
+		return false
+	}
+}
+
+/**
+ * @param {string} path the new library folder, relative to the user's home
+ */
+export async function setLibraryPath(path) {
+	try {
+		await api.saveSettings(path)
+		await loadLibrary()
+		showSuccess(t('Library folder changed'))
+	} catch (error) {
+		showError(api.errorMessage(error, t('Could not change the library folder')))
+	}
+}

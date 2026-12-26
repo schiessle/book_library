@@ -1,0 +1,392 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * SPDX-FileCopyrightText: 2026 Bjoern Schiessle
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\EbookLibrary\Controller;
+
+use OCA\EbookLibrary\AppInfo\Application;
+use OCA\EbookLibrary\ResponseDefinitions;
+use OCA\EbookLibrary\Service\LibraryException;
+use OCA\EbookLibrary\Service\LibraryService;
+use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\ApiRoute;
+use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\DataResponse;
+use OCP\AppFramework\OCSController;
+use OCP\Files\NotPermittedException;
+use OCP\IL10N;
+use OCP\IRequest;
+use OCP\IUser;
+use OCP\IUserSession;
+use OCP\Lock\LockedException;
+use Psr\Log\LoggerInterface;
+
+/**
+ * The API used by the app's frontend. All endpoints work on the library of
+ * the logged in user.
+ *
+ * @psalm-import-type EbookLibraryBook from ResponseDefinitions
+ * @psalm-import-type EbookLibraryError from ResponseDefinitions
+ * @psalm-import-type EbookLibraryLibrary from ResponseDefinitions
+ */
+class ApiController extends OCSController {
+	public function __construct(
+		IRequest $request,
+		private IUserSession $userSession,
+		private LibraryService $library,
+		private IL10N $l10n,
+		private LoggerInterface $logger,
+	) {
+		parent::__construct(Application::APP_ID, $request);
+	}
+
+	/**
+	 * Get all books, shelves and tags of the library
+	 *
+	 * Read only: books which are not indexed yet are returned with what is
+	 * known from the file system and counted in "pending", see the index
+	 * endpoint. EPUB files which are not in a book folder are returned in
+	 * "looseFiles", see the organize endpoint.
+	 *
+	 * @return DataResponse<Http::STATUS_OK, EbookLibraryLibrary, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 *
+	 * 200: The library
+	 * 400: The library path is not a folder
+	 * 403: Not allowed to access the library folder
+	 * 404: Book or shelf not found
+	 * 423: A file is locked, try again later
+	 * 500: Unexpected error
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/library')]
+	public function library(): DataResponse {
+		return $this->handle(fn (IUser $user) => $this->library->getLibrary($user));
+	}
+
+	/**
+	 * Index new and changed books
+	 *
+	 * Reads the metadata of a limited number of books per request and
+	 * removes deleted books from the index. Call it again while "pending"
+	 * is greater than 0.
+	 *
+	 * @return DataResponse<Http::STATUS_OK, EbookLibraryLibrary, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 *
+	 * 200: The library
+	 * 400: The library path is not a folder
+	 * 403: Not allowed to access the library folder
+	 * 404: Book or shelf not found
+	 * 423: A file is locked, try again later
+	 * 500: Unexpected error
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/library/index')]
+	public function indexLibrary(): DataResponse {
+		return $this->handle(fn (IUser $user) => $this->library->indexLibrary($user));
+	}
+
+	/**
+	 * Move EPUB files which are not in a book folder yet into folders of their own
+	 *
+	 * @return DataResponse<Http::STATUS_OK, EbookLibraryLibrary, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 *
+	 * 200: The library
+	 * 400: The library path is not a folder
+	 * 403: Not allowed to access the library folder
+	 * 404: Book or shelf not found
+	 * 423: A file is locked, try again later
+	 * 500: Unexpected error
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/library/organize')]
+	public function organizeLibrary(): DataResponse {
+		return $this->handle(fn (IUser $user) => $this->library->organizeLibrary($user));
+	}
+
+	/**
+	 * Upload a new book
+	 *
+	 * The EPUB file is sent as multipart form field "book".
+	 *
+	 * @param ?string $shelf Shelf to put the book on, none if empty
+	 * @return DataResponse<Http::STATUS_CREATED, EbookLibraryBook, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 *
+	 * 201: The book was added to the library
+	 * 400: No valid EPUB file was uploaded or the shelf name is invalid
+	 * 403: Not allowed to write to the library folder
+	 * 404: Book or shelf not found
+	 * 423: A file is locked, try again later
+	 * 500: Unexpected error
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/books')]
+	public function upload(?string $shelf = null): DataResponse {
+		return $this->handle(function (IUser $user) use ($shelf) {
+			$file = $this->request->getUploadedFile('book');
+			if (!is_array($file) || !isset($file['tmp_name']) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+				$error = is_array($file) ? ($file['error'] ?? UPLOAD_ERR_NO_FILE) : UPLOAD_ERR_NO_FILE;
+				throw new LibraryException(match ($error) {
+					UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => $this->l10n->t('The file is too large'),
+					UPLOAD_ERR_NO_FILE => $this->l10n->t('No file was uploaded'),
+					default => $this->l10n->t('The upload failed'),
+				});
+			}
+			return $this->library->importBook($user, $file['tmp_name'], (string)$file['name'], $shelf);
+		}, Http::STATUS_CREATED);
+	}
+
+	/**
+	 * Get a book
+	 *
+	 * @param int $id File id of the EPUB file
+	 * @return DataResponse<Http::STATUS_OK, EbookLibraryBook, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 *
+	 * 200: The book
+	 * 400: Invalid input
+	 * 403: Not allowed to change the book
+	 * 404: Book not found
+	 * 423: A file is locked, try again later
+	 * 500: Unexpected error
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/books/{id}', requirements: ['id' => '\d+'])]
+	public function getBook(int $id): DataResponse {
+		return $this->handle(fn (IUser $user) => $this->library->getBook($user, $id));
+	}
+
+	/**
+	 * Change a book
+	 *
+	 * Only the fields which are sent are changed: title (string, empty for
+	 * the file name), authors (list of names), shelf (string, empty for none),
+	 * tags (list of tag names, missing tags are created), status (unread,
+	 * reading, read or dnf), finishedAt (unix timestamp, read books only),
+	 * upNext (bool) and rating (1 to 5, empty for none, read books only).
+	 *
+	 * @param int $id File id of the EPUB file
+	 * @return DataResponse<Http::STATUS_OK, EbookLibraryBook, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 *
+	 * 200: The changed book
+	 * 400: Invalid input
+	 * 403: Not allowed to change the book
+	 * 404: Book not found
+	 * 423: A file is locked, try again later
+	 * 500: Unexpected error
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/books/{id}', requirements: ['id' => '\d+'])]
+	public function updateBook(int $id): DataResponse {
+		$params = $this->request->getParams();
+		$data = array_intersect_key($params, array_flip(['title', 'authors', 'shelf', 'tags', 'status', 'finishedAt', 'upNext', 'rating']));
+		return $this->handle(fn (IUser $user) => $this->library->updateBook($user, $id, $data));
+	}
+
+	/**
+	 * Move a book with its folder to the trash bin
+	 *
+	 * @param int $id File id of the EPUB file
+	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 *
+	 * 200: The book was deleted
+	 * 400: Invalid input
+	 * 403: Not allowed to change the book
+	 * 404: Book not found
+	 * 423: A file is locked, try again later
+	 * 500: Unexpected error
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'DELETE', url: '/api/v1/books/{id}', requirements: ['id' => '\d+'])]
+	public function deleteBook(int $id): DataResponse {
+		return $this->handle(function (IUser $user) use ($id) {
+			$this->library->deleteBook($user, $id);
+			return [];
+		});
+	}
+
+	/**
+	 * Get the notes of a book
+	 *
+	 * The notes are stored in a README.md next to the book.
+	 *
+	 * @param int $id File id of the EPUB file
+	 * @return DataResponse<Http::STATUS_OK, array{content: string}, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 *
+	 * 200: The notes, empty if there are none
+	 * 400: Invalid input
+	 * 403: Not allowed to change the book
+	 * 404: Book not found
+	 * 423: A file is locked, try again later
+	 * 500: Unexpected error
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/books/{id}/notes', requirements: ['id' => '\d+'])]
+	public function getNotes(int $id): DataResponse {
+		return $this->handle(fn (IUser $user) => ['content' => $this->library->getNotes($user, $id)]);
+	}
+
+	/**
+	 * Save the notes of a book
+	 *
+	 * @param int $id File id of the EPUB file
+	 * @param string $content The notes in Markdown
+	 * @return DataResponse<Http::STATUS_OK, array{content: string}, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 *
+	 * 200: The notes were saved
+	 * 400: Invalid input
+	 * 403: Not allowed to change the book
+	 * 404: Book not found
+	 * 423: A file is locked, try again later
+	 * 500: Unexpected error
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/books/{id}/notes', requirements: ['id' => '\d+'])]
+	public function setNotes(int $id, string $content = ''): DataResponse {
+		return $this->handle(function (IUser $user) use ($id, $content) {
+			$this->library->setNotes($user, $id, $content);
+			return ['content' => $content];
+		});
+	}
+
+	/**
+	 * Change the order of the "Up next" list
+	 *
+	 * @param list<int> $ids File ids of the books in the new order, books of the list which are missing are appended
+	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 *
+	 * 200: The order was saved
+	 * 400: Invalid input
+	 * 403: Not allowed to change the files
+	 * 404: Book or shelf not found
+	 * 423: A file is locked, try again later
+	 * 500: Unexpected error
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/upnext')]
+	public function reorderUpNext(array $ids = []): DataResponse {
+		return $this->handle(function (IUser $user) use ($ids) {
+			$this->library->reorderUpNext($user, array_map('intval', $ids));
+			return [];
+		});
+	}
+
+	/**
+	 * Create a shelf
+	 *
+	 * @param string $name Name of the shelf, a folder with this name is created in the library
+	 * @return DataResponse<Http::STATUS_CREATED, list<empty>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 *
+	 * 201: The shelf was created
+	 * 400: Invalid name or a shelf or book with this name exists already
+	 * 403: Not allowed to write to the library folder
+	 * 404: Not used for shelves which are created
+	 * 423: A file is locked, try again later
+	 * 500: Unexpected error
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/shelves')]
+	public function createShelf(string $name): DataResponse {
+		return $this->handle(function (IUser $user) use ($name) {
+			$this->library->createShelf($user, $name);
+			return [];
+		}, Http::STATUS_CREATED);
+	}
+
+	/**
+	 * Rename a shelf
+	 *
+	 * @param string $name Current name of the shelf
+	 * @param string $newName New name of the shelf
+	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 *
+	 * 200: The shelf was renamed
+	 * 400: Invalid name or a shelf or book with this name exists already
+	 * 403: Not allowed to rename the folder
+	 * 404: Shelf not found
+	 * 423: A file is locked, try again later
+	 * 500: Unexpected error
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/shelves')]
+	public function renameShelf(string $name, string $newName): DataResponse {
+		return $this->handle(function (IUser $user) use ($name, $newName) {
+			$this->library->renameShelf($user, $name, $newName);
+			return [];
+		});
+	}
+
+	/**
+	 * Delete an empty shelf
+	 *
+	 * @param string $name Name of the shelf
+	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 *
+	 * 200: The shelf was deleted
+	 * 400: The shelf is not empty
+	 * 403: Not allowed to delete the folder
+	 * 404: Shelf not found
+	 * 423: A file is locked, try again later
+	 * 500: Unexpected error
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'DELETE', url: '/api/v1/shelves')]
+	public function deleteShelf(string $name): DataResponse {
+		return $this->handle(function (IUser $user) use ($name) {
+			$this->library->deleteShelf($user, $name);
+			return [];
+		});
+	}
+
+	/**
+	 * Change the library folder
+	 *
+	 * @param string $libraryPath Folder relative to the user's home, created if it doesn't exist
+	 * @return DataResponse<Http::STATUS_OK, array{libraryPath: string}, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 *
+	 * 200: The library folder was changed
+	 * 400: The path is the home folder or not a folder
+	 * 403: Not allowed to create the folder
+	 * 404: Book or shelf not found
+	 * 423: A file is locked, try again later
+	 * 500: Unexpected error
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/settings')]
+	public function setSettings(string $libraryPath): DataResponse {
+		return $this->handle(function (IUser $user) use ($libraryPath) {
+			$this->library->setLibraryPath($user, $libraryPath);
+			return ['libraryPath' => $this->library->getLibraryPath($user)];
+		});
+	}
+
+	/**
+	 * Run the callback for the logged in user and turn exceptions into
+	 * error responses with a message that can be shown to the user
+	 *
+	 * @template T of array
+	 * @template S of Http::STATUS_*
+	 * @param callable(IUser): T $callback
+	 * @param S $status status of a successful response
+	 * @return DataResponse<S, T, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 */
+	private function handle(callable $callback, int $status = Http::STATUS_OK): DataResponse {
+		try {
+			// all endpoints require a logged in user, so this can't happen
+			$user = $this->userSession->getUser() ?? throw new \LogicException('No user is logged in');
+			return new DataResponse($callback($user), $status);
+		} catch (LibraryException $e) {
+			return new DataResponse(['message' => $e->getMessage()], $e->getStatus());
+		} catch (LockedException) {
+			return new DataResponse(['message' => $this->l10n->t('The file is currently in use, please try again')], Http::STATUS_LOCKED);
+		} catch (NotPermittedException) {
+			return new DataResponse(['message' => $this->l10n->t('You do not have permission to change this')], Http::STATUS_FORBIDDEN);
+		} catch (\Throwable $e) {
+			$this->logger->error('Ebook library request failed: ' . $e->getMessage(), ['exception' => $e]);
+			return new DataResponse(['message' => $this->l10n->t('Something went wrong')], Http::STATUS_INTERNAL_SERVER_ERROR);
+		}
+	}
+}

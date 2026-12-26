@@ -1,0 +1,4 @@
+# compiled sources, their strings are extracted from src/
+js/
+vendor/
+vendor-bin/

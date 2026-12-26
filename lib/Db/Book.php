@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * SPDX-FileCopyrightText: 2026 Bjoern Schiessle
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+namespace OCA\EbookLibrary\Db;
+
+use OCP\AppFramework\Db\Entity;
+use OCP\DB\Types;
+
+/**
+ * @method string getUserId()
+ * @method void setUserId(string $userId)
+ * @method int getFileId()
+ * @method void setFileId(int $fileId)
+ * @method string|null getTitle()
+ * @method void setTitle(?string $title)
+ * @method string|null getAuthor()
+ * @method void setAuthor(?string $author)
+ * @method string|null getAuthors()
+ * @method void setAuthors(?string $authors)
+ * @method string|null getLanguage()
+ * @method void setLanguage(?string $language)
+ * @method string|null getPublisher()
+ * @method void setPublisher(?string $publisher)
+ * @method string|null getPublished()
+ * @method void setPublished(?string $published)
+ * @method string|null getDescription()
+ * @method void setDescription(?string $description)
+ * @method bool getHasCover()
+ * @method void setHasCover(bool $hasCover)
+ * @method int getFileMtime()
+ * @method void setFileMtime(int $fileMtime)
+ * @method string getStatus()
+ * @method void setStatus(string $status)
+ * @method int|null getFinishedAt()
+ * @method void setFinishedAt(?int $finishedAt)
+ * @method int|null getUpNext()
+ * @method void setUpNext(?int $upNext)
+ * @method int|null getRating()
+ * @method void setRating(?int $rating)
+ * @method int getAddedAt()
+ * @method void setAddedAt(int $addedAt)
+ */
+class Book extends Entity {
+	public const STATUS_UNREAD = 'unread';
+	public const STATUS_READING = 'reading';
+	public const STATUS_READ = 'read';
+	public const STATUS_DNF = 'dnf';
+	public const STATUSES = [self::STATUS_UNREAD, self::STATUS_READING, self::STATUS_READ, self::STATUS_DNF];
+	public const RATING_MIN = 1;
+	public const RATING_MAX = 5;
+	public const TITLE_MAX_LENGTH = 512;
+	public const AUTHOR_MAX_LENGTH = 255;
+
+	protected $userId;
+	protected $fileId;
+	protected $title;
+	protected $author;
+	/** JSON list of {name, sortName} */
+	protected $authors;
+	protected $language;
+	protected $publisher;
+	protected $published;
+	protected $description;
+	protected $hasCover = false;
+	protected $fileMtime = 0;
+	protected $addedAt = 0;
+	/** one of the STATUS_* constants */
+	protected $status = self::STATUS_UNREAD;
+	protected $finishedAt;
+	/** position in the "Up next" list, null if the book is not in it */
+	protected $upNext;
+	/** star rating from RATING_MIN to RATING_MAX, null if not rated */
+	protected $rating;
+
+	public function __construct() {
+		$this->addType('fileId', Types::BIGINT);
+		$this->addType('hasCover', Types::BOOLEAN);
+		$this->addType('fileMtime', Types::BIGINT);
+		$this->addType('addedAt', Types::BIGINT);
+		$this->addType('finishedAt', Types::BIGINT);
+		$this->addType('upNext', Types::INTEGER);
+		$this->addType('rating', Types::SMALLINT);
+	}
+
+	/**
+	 * @return list<array{name: string, sortName: ?string}>
+	 */
+	public function getAuthorList(): array {
+		$authors = json_decode($this->getAuthors() ?? '[]', true);
+		return is_array($authors) ? $authors : [];
+	}
+
+	/**
+	 * Sets the authors and the comma separated display string
+	 *
+	 * @param list<array{name: string, sortName: ?string}> $authors
+	 */
+	public function setAuthorList(array $authors): void {
+		$this->setAuthors(json_encode($authors, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+		$names = implode(', ', array_column($authors, 'name'));
+		$this->setAuthor($names === '' ? null : mb_substr($names, 0, 512));
+	}
+}

@@ -1,0 +1,20 @@
+# Changelog
+
+All notable changes to this app are documented in this file.
+
+## 0.1.4 – unreleased
+
+First version.
+
+### Added
+
+- Library overview with the books you are reading, your "Up next" list, recently added books and your shelves
+- Shelves are folders in the library folder, every book has its own folder
+- Title, authors, language, publisher, description and cover are read from EPUB 2 and EPUB 3 files
+- Tags, using the Nextcloud system tags
+- Authors index (A–Z) and a page per author
+- Reading status (unread, reading, read, didn't finish), finish date and an "Up next" list you can reorder by drag and drop
+- Star rating for read books, asked for when a book is marked as read
+- Notes in a `README.md` next to the book
+- EPUB files which are not in a book folder yet are moved into one when you ask for it
+- Lists remember their sort order

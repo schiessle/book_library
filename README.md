@@ -1,0 +1,121 @@
+<!--
+  - SPDX-FileCopyrightText: 2026 Bjoern Schiessle
+  - SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+# Ebook library
+
+Your EPUB books, organized right inside Nextcloud.
+
+Ebook library turns a folder in your Nextcloud into a book shelf: it shows your books with their covers, lets you sort them onto shelves, tag them, keep notes and track what you are reading. Your books stay ordinary files in your Nextcloud, so they sync to your devices, can be shared like any other file and are still there if you ever stop using the app.
+
+![The library overview with the books you are reading, your "Up next" list and the recently added books](screenshots/1-library.png)
+
+## Features
+
+- **Library overview**: the books you are reading, your "Up next" list, the books you added recently and all your shelves at a glance
+- **Shelves**: sort your books onto shelves like "Classics" or "Science Fiction". Each shelf is a folder in your library
+- **Metadata from the book**: title, authors, language, publisher, year, description and cover are read from the EPUB file (EPUB 2 and EPUB 3)
+- **Tags**: tag your books with the regular Nextcloud tags, so they show up in the Files app as well
+- **Authors**: an A–Z index of all authors, sorted by last name, and a page for each author
+- **Reading status**: mark books as unread, reading, read or didn't finish. Read books remember when you finished them
+- **Up next**: line up the books you want to read next and change the order by drag and drop
+- **Ratings**: give the books you have read one to five stars. When you finish a book, the app asks how you liked it
+- **Notes**: write notes about a book. They are saved as a `README.md` next to the book, so you can also edit them in the Files app or the Text app
+- **Search and sort**: filter every list by title or author and sort it by title, author, date added, date finished or rating. Every list remembers its sort order
+- **Drag and drop upload**: drop EPUB files onto the app to add them, directly onto the shelf you are looking at
+
+| | |
+|---|---|
+| ![Book details in the sidebar](screenshots/2-book-details.png) | ![The books you have read, best rated first](screenshots/3-read-best-rated.png) |
+| ![All authors from A to Z](screenshots/4-authors.png) | ![Rating a book after finishing it](screenshots/5-rate-the-book.png) |
+
+## How your books are stored
+
+Your files are the source of truth. Everything lives in your library folder, `/ebooks` by default. You can choose another folder in the library settings.
+
+```
+ebooks/
+├── Classics/                         ← a shelf
+│   └── Pride and Prejudice/          ← a book folder
+│       ├── pride-and-prejudice.epub
+│       └── README.md                 ← your notes
+└── Alice's Adventures in Wonderland/ ← a book that is not on a shelf
+    └── alice.epub
+```
+
+- A **shelf** is a folder directly inside the library folder. A **book** is a folder with an EPUB file in it, so you can keep other files, like quotes or a reading guide, next to the book.
+- You can add books in the app, or put EPUB files into the library with the Files app or the desktop client. When the app finds EPUB files which are not in a book folder yet, it shows them and moves them into a folder of their own when you ask it to.
+- Folders and files starting with a dot are ignored.
+- The metadata of the books is cached in the database. Your reading status, the "Up next" list and your ratings are only stored in the database.
+
+## Requirements
+
+- Nextcloud 32 or newer
+- PHP 8.2 or newer with the `zip` extension
+
+## Installation
+
+Place the app in the `apps` (or `custom_apps`) folder of your Nextcloud, build the frontend (see below) and enable it:
+
+```bash
+occ app:enable ebook_library
+```
+
+The app will be available in the Nextcloud app store later.
+
+## Development
+
+### Frontend
+
+The frontend uses Vue 3 and the `@nextcloud/vue` components.
+
+```bash
+npm ci
+npm run build     # or: npm run watch
+npm run lint      # ESLint
+npm run stylelint
+```
+
+If Node is not installed on the host, run the commands in a container, for example:
+
+```bash
+docker run --rm --security-opt label=disable -u $(id -u):$(id -g) -e HOME=/tmp -v "$PWD":/app -w /app node:24-alpine npm run build
+```
+
+**Don't mount the folder with `:Z`.** On SELinux systems like Fedora, `:Z` relabels the app folder as private to the Node container, and the Nextcloud container can no longer read it: the app disappears and its page fails with an internal server error. `--security-opt label=disable` leaves the labels alone. If it happened anyway, restore the label of the parent folder with `chcon -R --reference=.. .`
+
+### Backend
+
+The PHP tools are installed with Composer, each in its own folder below `vendor-bin/`:
+
+```bash
+composer install
+composer lint        # PHP syntax check
+composer cs:check    # coding standard, fix with: composer cs:fix
+composer psalm       # static analysis
+composer openapi     # regenerate openapi.json after changing the API
+composer test:unit   # PHPUnit, see below
+```
+
+The tests need a Nextcloud server: the app has to be in a folder next to the server's `apps` folder (for example `apps`, `custom_apps` or `dev_apps`) and the server's `tests/` folder has to be present. The integration tests use the database of that instance, but only touch rows of their own test users.
+
+The tests deliberately extend PHPUnit's `TestCase` and not the server's `\Test\TestCase`. The server's base class deletes everything in the data directory after each test class. That is fine on a throwaway instance like the one in CI, but deletes all user files on a development instance.
+
+### API
+
+The app's frontend talks to an OCS API below `/ocs/v2.php/apps/ebook_library/api/v1/`. It is described in [`openapi.json`](openapi.json).
+
+### Code layout
+
+- `lib/Service/LibraryService.php`: scanning the library folder, indexing, books, shelves and notes
+- `lib/Service/EpubParser.php`: metadata and cover extraction from EPUB 2 and EPUB 3 files
+- `lib/Service/CoverService.php`: scaled down covers in the app data folder
+- `lib/Service/TagService.php`: wrapper around the system tags API
+- `lib/Controller/ApiController.php`: the OCS API
+- `lib/Listener/UserDeletedListener.php`: removes the data of deleted users
+- `src/`: the Vue frontend
+- `tests/`: PHPUnit tests
+
+## License
+
+AGPL-3.0-or-later, see [LICENSES](LICENSES/).

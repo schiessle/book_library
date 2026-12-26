@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Bjoern Schiessle
+# SPDX-License-Identifier: AGPL-3.0-or-later
+version = 1
+SPDX-PackageName = "ebook_library"
+SPDX-PackageSupplier = "Bjoern Schiessle"
+
+# configuration, lock files and generated files which can't carry a header
+[[annotations]]
+path = [
+	".l10nignore",
+	"composer.json",
+	"composer.lock",
+	"vendor-bin/**/composer.json",
+	"vendor-bin/**/composer.lock",
+	"package.json",
+	"package-lock.json",
+	"openapi.json",
+	"tests/psalm-baseline.xml",
+	"CHANGELOG.md",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Bjoern Schiessle"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = ["img/**", "screenshots/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Bjoern Schiessle"
+SPDX-License-Identifier = "AGPL-3.0-or-later"

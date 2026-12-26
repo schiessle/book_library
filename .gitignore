@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 Bjoern Schiessle
+# SPDX-License-Identifier: CC0-1.0
+
+# dependencies
+/node_modules/
+/vendor/
+/vendor-bin/*/vendor/
+
+# build output, created by "npm run build"
+/js/
+/css/
+/build/
+
+# tool caches
+/.php-cs-fixer.cache
+/tests/.phpunit.cache/
+/.phpunit.cache/
+/.phpunit.result.cache
+.eslintcache
+.stylelintcache
+
+# editors and operating systems
+/.idea/
+/.vscode/
+*.swp
+.DS_Store

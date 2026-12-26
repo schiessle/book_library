@@ -1,0 +1,65 @@
+/*!
+ * SPDX-FileCopyrightText: 2026 Bjoern Schiessle
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+
+import { getCurrentUser } from '@nextcloud/auth'
+import axios from '@nextcloud/axios'
+import { generateOcsUrl, generateRemoteUrl, generateUrl } from '@nextcloud/router'
+
+const url = (path) => generateOcsUrl('/apps/ebook_library/api/v1' + path)
+const config = { headers: { 'OCS-APIRequest': 'true' } }
+const data = (response) => response.data.ocs.data
+
+/**
+ * Extract the (translated) error message of a failed request
+ *
+ * @param {Error} error the axios error
+ * @param {string} fallback message if the server didn't send one
+ */
+export function errorMessage(error, fallback) {
+	return error?.response?.data?.ocs?.data?.message || fallback
+}
+
+export const fetchLibrary = async () => data(await axios.get(url('/library'), config))
+export const indexLibrary = async () => data(await axios.post(url('/library/index'), {}, config))
+export const organizeLibrary = async () => data(await axios.post(url('/library/organize'), {}, config))
+
+/**
+ * Upload an epub file into the library
+ *
+ * @param {File} file the epub file
+ * @param {string|null} shelf shelf to put the book on, null for none
+ * @param {(event: import("axios").AxiosProgressEvent) => void} onProgress called with the upload progress
+ */
+export async function uploadBook(file, shelf, onProgress) {
+	const form = new FormData()
+	form.append('book', file)
+	if (shelf) {
+		form.append('shelf', shelf)
+	}
+	return data(await axios.post(url('/books'), form, { ...config, onUploadProgress: onProgress }))
+}
+
+export const updateBook = async (id, changes) => data(await axios.put(url(`/books/${id}`), changes, config))
+export const reorderUpNext = async (ids) => axios.put(url('/upnext'), { ids }, config)
+export const deleteBook = async (id) => axios.delete(url(`/books/${id}`), config)
+
+export const fetchNotes = async (id) => data(await axios.get(url(`/books/${id}/notes`), config)).content
+export const saveNotes = async (id, content) => axios.put(url(`/books/${id}/notes`), { content }, config)
+
+export const createShelf = async (name) => axios.post(url('/shelves'), { name }, config)
+export const renameShelf = async (name, newName) => axios.put(url('/shelves'), { name, newName }, config)
+export const deleteShelf = async (name) => axios.delete(url('/shelves'), { ...config, params: { name } })
+
+export const saveSettings = async (libraryPath) => data(await axios.put(url('/settings'), { libraryPath }, config))
+
+export const coverUrl = (book) => generateUrl('/apps/ebook_library/cover/{id}?v={v}', { id: book.id, v: book.coverVersion })
+
+const encodePath = (path) => path.split('/').map(encodeURIComponent).join('/')
+
+export const downloadUrl = (book) => generateRemoteUrl('dav') + '/files/' + encodeURIComponent(getCurrentUser().uid) + encodePath(`${book.path}/${book.fileName}`)
+
+export const filesAppUrl = (book) => generateUrl('/apps/files/files/{id}?dir={dir}', { id: book.folderId, dir: book.path })
+
+export const openInFilesUrl = (book) => generateUrl('/apps/files/files/{id}?dir={dir}&openfile=true', { id: book.id, dir: book.path })
