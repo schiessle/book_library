@@ -23,7 +23,7 @@ use PHPUnit\Framework\TestCase;
 class BookMapperTest extends TestCase {
 	private const USERS = ['booklib-test-alice', 'booklib-test-bob'];
 	// far above the file ids of a test instance
-	private const FILE_ID = 900_000_000;
+	private const FOLDER_ID = 900_000_000;
 
 	private BookMapper $mapper;
 
@@ -44,11 +44,12 @@ class BookMapperTest extends TestCase {
 		}
 	}
 
-	private function insert(string $userId, int $fileId, ?int $upNext = null): Book {
+	private function insert(string $userId, int $folderId, ?int $upNext = null): Book {
 		$book = new Book();
 		$book->setUserId($userId);
-		$book->setFileId($fileId);
-		$book->setTitle('Book ' . $fileId);
+		$book->setFolderId($folderId);
+		$book->setFileId($folderId + 1_000_000);
+		$book->setTitle('Book ' . $folderId);
 		$book->setAuthorList([]);
 		$book->setUpNext($upNext);
 		return $this->mapper->insert($book);
@@ -56,13 +57,13 @@ class BookMapperTest extends TestCase {
 
 	public function testFindAndDelete(): void {
 		[$alice, $bob] = self::USERS;
-		$this->insert($alice, self::FILE_ID + 1);
-		$this->insert($alice, self::FILE_ID + 2);
-		$this->insert($bob, self::FILE_ID + 2);
+		$this->insert($alice, self::FOLDER_ID + 1);
+		$this->insert($alice, self::FOLDER_ID + 2);
+		$this->insert($bob, self::FOLDER_ID + 2);
 
-		$this->assertSame([self::FILE_ID + 1, self::FILE_ID + 2], array_keys($this->mapper->findAllForUser($alice)));
-		$this->assertSame('Book ' . (self::FILE_ID + 2), $this->mapper->findByFileId($bob, self::FILE_ID + 2)->getTitle());
-		$this->assertEqualsCanonicalizing([self::FILE_ID + 1, self::FILE_ID + 2], $this->mapper->findFileIdsForUser($alice));
+		$this->assertSame([self::FOLDER_ID + 1, self::FOLDER_ID + 2], array_keys($this->mapper->findAllForUser($alice)));
+		$this->assertSame('Book ' . (self::FOLDER_ID + 2), $this->mapper->findByFolderId($bob, self::FOLDER_ID + 2)->getTitle());
+		$this->assertEqualsCanonicalizing([self::FOLDER_ID + 1, self::FOLDER_ID + 2], $this->mapper->findFolderIdsForUser($alice));
 
 		$this->mapper->deleteByUser($alice);
 
@@ -70,31 +71,31 @@ class BookMapperTest extends TestCase {
 		$this->assertCount(1, $this->mapper->findAllForUser($bob));
 	}
 
-	public function testUsedFileIdsCountAllUsers(): void {
+	public function testUsedFolderIdsCountAllUsers(): void {
 		[$alice, $bob] = self::USERS;
-		$this->insert($alice, self::FILE_ID + 1);
-		$this->insert($bob, self::FILE_ID + 2);
+		$this->insert($alice, self::FOLDER_ID + 1);
+		$this->insert($bob, self::FOLDER_ID + 2);
 
-		$used = $this->mapper->findUsedFileIds([self::FILE_ID + 1, self::FILE_ID + 2, self::FILE_ID + 3]);
+		$used = $this->mapper->findUsedFolderIds([self::FOLDER_ID + 1, self::FOLDER_ID + 2, self::FOLDER_ID + 3]);
 
-		$this->assertEqualsCanonicalizing([self::FILE_ID + 1, self::FILE_ID + 2], $used);
+		$this->assertEqualsCanonicalizing([self::FOLDER_ID + 1, self::FOLDER_ID + 2], $used);
 	}
 
 	public function testMaxUpNext(): void {
 		[$alice, $bob] = self::USERS;
 		$this->assertSame(-1, $this->mapper->maxUpNext($alice));
 
-		$this->insert($alice, self::FILE_ID + 1, 0);
-		$this->insert($alice, self::FILE_ID + 2, 4);
-		$this->insert($bob, self::FILE_ID + 3, 9);
+		$this->insert($alice, self::FOLDER_ID + 1, 0);
+		$this->insert($alice, self::FOLDER_ID + 2, 4);
+		$this->insert($bob, self::FOLDER_ID + 3, 9);
 
 		$this->assertSame(4, $this->mapper->maxUpNext($alice));
 	}
 
-	public function testOneRowPerUserAndFile(): void {
-		$this->insert(self::USERS[0], self::FILE_ID + 1);
+	public function testOneRowPerUserAndFolder(): void {
+		$this->insert(self::USERS[0], self::FOLDER_ID + 1);
 
 		$this->expectException(\OCP\DB\Exception::class);
-		$this->insert(self::USERS[0], self::FILE_ID + 1);
+		$this->insert(self::USERS[0], self::FOLDER_ID + 1);
 	}
 }

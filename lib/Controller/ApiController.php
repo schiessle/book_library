@@ -143,7 +143,7 @@ class ApiController extends OCSController {
 	/**
 	 * Get a book
 	 *
-	 * @param int $id File id of the EPUB file
+	 * @param int $id Id of the book, the file id of its folder
 	 * @return DataResponse<Http::STATUS_OK, BookLibraryBook, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 200: The book
@@ -168,7 +168,7 @@ class ApiController extends OCSController {
 	 * reading, read or dnf), finishedAt (unix timestamp, read books only),
 	 * upNext (bool) and rating (1 to 5, empty for none, read books only).
 	 *
-	 * @param int $id File id of the EPUB file
+	 * @param int $id Id of the book, the file id of its folder
 	 * @return DataResponse<Http::STATUS_OK, BookLibraryBook, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 200: The changed book
@@ -189,7 +189,7 @@ class ApiController extends OCSController {
 	/**
 	 * Move a book with its folder to the trash bin
 	 *
-	 * @param int $id File id of the EPUB file
+	 * @param int $id Id of the book, the file id of its folder
 	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 200: The book was deleted
@@ -213,7 +213,7 @@ class ApiController extends OCSController {
 	 *
 	 * The notes are stored in a README.md next to the book.
 	 *
-	 * @param int $id File id of the EPUB file
+	 * @param int $id Id of the book, the file id of its folder
 	 * @return DataResponse<Http::STATUS_OK, array{content: string}, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 200: The notes, empty if there are none
@@ -232,7 +232,7 @@ class ApiController extends OCSController {
 	/**
 	 * Save the notes of a book
 	 *
-	 * @param int $id File id of the EPUB file
+	 * @param int $id Id of the book, the file id of its folder
 	 * @param string $content The notes in Markdown
 	 * @return DataResponse<Http::STATUS_OK, array{content: string}, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
@@ -255,7 +255,7 @@ class ApiController extends OCSController {
 	/**
 	 * Change the order of the "Up next" list
 	 *
-	 * @param list<int> $ids File ids of the books in the new order, books of the list which are missing are appended
+	 * @param list<int> $ids Ids of the books in the new order, books of the list which are missing are appended
 	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 200: The order was saved

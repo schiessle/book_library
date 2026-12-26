@@ -34,7 +34,7 @@ class CoverServiceTest extends TestCase {
 
 	public function testCoversOfBooksOtherUsersHaveAreKept(): void {
 		// another user still has book 2 in their library
-		$this->mapper->method('findUsedFileIds')->with([1, 2, 3])->willReturn([2]);
+		$this->mapper->method('findUsedFolderIds')->with([1, 2, 3])->willReturn([2]);
 
 		$deleted = [];
 		$this->folder->method('getFile')->willReturnCallback(function (string $name) use (&$deleted) {
@@ -54,7 +54,7 @@ class CoverServiceTest extends TestCase {
 	}
 
 	public function testNothingToDelete(): void {
-		$this->mapper->method('findUsedFileIds')->willReturn([5]);
+		$this->mapper->method('findUsedFolderIds')->willReturn([5]);
 		$this->folder->expects($this->never())->method('getFile');
 
 		$this->covers->deleteUnused([5]);

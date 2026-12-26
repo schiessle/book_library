@@ -18,7 +18,7 @@
 - Keep track of what you are **reading**, what you have **read** or didn't finish, and line up the books you want to read **next**
 - **Rate** the books you have read with one to five stars
 ]]></description>
-	<version>0.1.4</version>
+	<version>0.1.5</version>
 	<licence>agpl</licence>
 	<author mail="bjoern.schiessle@nextcloud.com">Bjoern Schiessle</author>
 	<namespace>BookLibrary</namespace>

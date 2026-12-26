@@ -15,8 +15,10 @@ use OCP\DB\Types;
 /**
  * @method string getUserId()
  * @method void setUserId(string $userId)
- * @method int getFileId()
- * @method void setFileId(int $fileId)
+ * @method int getFolderId()
+ * @method void setFolderId(int $folderId)
+ * @method int|null getFileId()
+ * @method void setFileId(?int $fileId)
  * @method string|null getTitle()
  * @method void setTitle(?string $title)
  * @method string|null getAuthor()
@@ -58,6 +60,9 @@ class Book extends Entity {
 	public const AUTHOR_MAX_LENGTH = 255;
 
 	protected $userId;
+	/** file id of the book's folder, identifies the book */
+	protected $folderId;
+	/** file id of the EPUB in the folder, null if there is none */
 	protected $fileId;
 	protected $title;
 	protected $author;
@@ -79,6 +84,7 @@ class Book extends Entity {
 	protected $rating;
 
 	public function __construct() {
+		$this->addType('folderId', Types::BIGINT);
 		$this->addType('fileId', Types::BIGINT);
 		$this->addType('hasCover', Types::BOOLEAN);
 		$this->addType('fileMtime', Types::BIGINT);

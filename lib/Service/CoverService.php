@@ -18,9 +18,9 @@ use OCP\Image;
 
 /**
  * Stores scaled down cover images in the app data folder, keyed by the file
- * id of the epub:
+ * id of the book's folder:
  *
- *   covers/<file id>
+ *   covers/<folder id>
  *
  * Users who share a book share its cover. A cover is only deleted when no
  * user has the book in their library any more, see deleteUnused().
@@ -38,7 +38,7 @@ class CoverService {
 	/**
 	 * @return bool whether a cover could be stored
 	 */
-	public function store(int $fileId, string $data): bool {
+	public function store(int $folderId, string $data): bool {
 		$image = new Image();
 		$image->loadFromData($data);
 		if (!$image->valid()) {
@@ -51,7 +51,7 @@ class CoverService {
 			return false;
 		}
 		$folder = $this->getFolder();
-		$name = (string)$fileId;
+		$name = (string)$folderId;
 		if ($folder->fileExists($name)) {
 			$folder->getFile($name)->putContent($scaled);
 		} else {
@@ -63,8 +63,8 @@ class CoverService {
 	/**
 	 * @throws NotFoundException
 	 */
-	public function get(int $fileId): ISimpleFile {
-		return $this->getFolder()->getFile((string)$fileId);
+	public function get(int $folderId): ISimpleFile {
+		return $this->getFolder()->getFile((string)$folderId);
 	}
 
 	/**
@@ -72,17 +72,17 @@ class CoverService {
 	 * the book in their library. Call it after removing the books from the
 	 * index.
 	 *
-	 * @param int[] $fileIds
+	 * @param int[] $folderIds
 	 */
-	public function deleteUnused(array $fileIds): void {
-		$unused = array_diff($fileIds, $this->mapper->findUsedFileIds($fileIds));
+	public function deleteUnused(array $folderIds): void {
+		$unused = array_diff($folderIds, $this->mapper->findUsedFolderIds($folderIds));
 		if ($unused === []) {
 			return;
 		}
 		$folder = $this->getFolder();
-		foreach ($unused as $fileId) {
+		foreach ($unused as $folderId) {
 			try {
-				$folder->getFile((string)$fileId)->delete();
+				$folder->getFile((string)$folderId)->delete();
 			} catch (NotFoundException) {
 			}
 		}

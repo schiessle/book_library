@@ -23,7 +23,7 @@ class BookMapper extends QBMapper {
 	}
 
 	/**
-	 * @return array<int, Book> indexed by file id
+	 * @return array<int, Book> indexed by folder id
 	 */
 	public function findAllForUser(string $userId): array {
 		$qb = $this->db->getQueryBuilder();
@@ -32,7 +32,7 @@ class BookMapper extends QBMapper {
 			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
 		$result = [];
 		foreach ($this->findEntities($qb) as $book) {
-			$result[$book->getFileId()] = $book;
+			$result[$book->getFolderId()] = $book;
 		}
 		return $result;
 	}
@@ -40,12 +40,12 @@ class BookMapper extends QBMapper {
 	/**
 	 * @throws DoesNotExistException
 	 */
-	public function findByFileId(string $userId, int $fileId): Book {
+	public function findByFolderId(string $userId, int $folderId): Book {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')
 			->from($this->getTableName())
 			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
-			->andWhere($qb->expr()->eq('file_id', $qb->createNamedParameter($fileId, IQueryBuilder::PARAM_INT)));
+			->andWhere($qb->expr()->eq('folder_id', $qb->createNamedParameter($folderId, IQueryBuilder::PARAM_INT)));
 		return $this->findEntity($qb);
 	}
 
@@ -62,36 +62,36 @@ class BookMapper extends QBMapper {
 	}
 
 	/**
-	 * @return int[] file ids of all books of the user
+	 * @return int[] folder ids of all books of the user
 	 */
-	public function findFileIdsForUser(string $userId): array {
+	public function findFolderIdsForUser(string $userId): array {
 		$qb = $this->db->getQueryBuilder();
-		$qb->select('file_id')
+		$qb->select('folder_id')
 			->from($this->getTableName())
 			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)));
 		$result = $qb->executeQuery();
-		$fileIds = [];
-		while (($fileId = $result->fetchOne()) !== false) {
-			$fileIds[] = (int)$fileId;
+		$folderIds = [];
+		while (($folderId = $result->fetchOne()) !== false) {
+			$folderIds[] = (int)$folderId;
 		}
 		$result->closeCursor();
-		return $fileIds;
+		return $folderIds;
 	}
 
 	/**
-	 * @param int[] $fileIds
-	 * @return int[] those of the given file ids which are a book of any user
+	 * @param int[] $folderIds
+	 * @return int[] those of the given folder ids which are a book of any user
 	 */
-	public function findUsedFileIds(array $fileIds): array {
+	public function findUsedFolderIds(array $folderIds): array {
 		$used = [];
-		foreach (array_chunk(array_values(array_unique($fileIds)), 1000) as $chunk) {
+		foreach (array_chunk(array_values(array_unique($folderIds)), 1000) as $chunk) {
 			$qb = $this->db->getQueryBuilder();
-			$qb->selectDistinct('file_id')
+			$qb->selectDistinct('folder_id')
 				->from($this->getTableName())
-				->where($qb->expr()->in('file_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+				->where($qb->expr()->in('folder_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
 			$result = $qb->executeQuery();
-			while (($fileId = $result->fetchOne()) !== false) {
-				$used[] = (int)$fileId;
+			while (($folderId = $result->fetchOne()) !== false) {
+				$used[] = (int)$folderId;
 			}
 			$result->closeCursor();
 		}

@@ -40,14 +40,14 @@ class CoverController extends Controller {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[OpenAPI(OpenAPI::SCOPE_IGNORE)]
-	#[FrontpageRoute(verb: 'GET', url: '/cover/{fileId}', requirements: ['fileId' => '\d+'])]
-	public function get(int $fileId): FileDisplayResponse|DataResponse {
+	#[FrontpageRoute(verb: 'GET', url: '/cover/{id}', requirements: ['id' => '\d+'])]
+	public function get(int $id): FileDisplayResponse|DataResponse {
 		$user = $this->userSession->getUser();
-		if ($user === null || !$this->library->hasBook($user, $fileId)) {
+		if ($user === null || !$this->library->hasBook($user, $id)) {
 			return new DataResponse([], Http::STATUS_NOT_FOUND);
 		}
 		try {
-			$cover = $this->covers->get($fileId);
+			$cover = $this->covers->get($id);
 		} catch (NotFoundException) {
 			return new DataResponse([], Http::STATUS_NOT_FOUND);
 		}

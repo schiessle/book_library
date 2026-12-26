@@ -34,8 +34,9 @@ use Psr\Log\LoggerInterface;
  *   <library>/<book>/<book>.epub          (book without shelf)
  *
  * Every book has its own folder, so additional files (notes, quotes, ...)
- * can be kept next to the epub. The epub's file id is used as book id, as
- * it stays the same when the book is moved or renamed.
+ * can be kept next to the epub. The file id of the folder is used as book
+ * id, as it stays the same when the folder is renamed or moved to another
+ * shelf, and when the EPUB in it is replaced.
  *
  * @psalm-import-type BookLibraryBook from ResponseDefinitions
  * @psalm-import-type BookLibraryLibrary from ResponseDefinitions
@@ -123,9 +124,9 @@ class LibraryService {
 		$books = [];
 		$pending = 0;
 		foreach ($scan['entries'] as $entry) {
-			$fileId = $entry['file']->getId();
-			$book = $indexed[$fileId] ?? null;
-			unset($indexed[$fileId]);
+			$folderId = $entry['folder']->getId();
+			$book = $indexed[$folderId] ?? null;
+			unset($indexed[$folderId]);
 			if ($this->needsIndexing($entry['file'], $book)) {
 				$pending++;
 			}
@@ -149,12 +150,12 @@ class LibraryService {
 		$indexed = $this->mapper->findAllForUser($user->getUID());
 		$budget = self::PARSE_BUDGET;
 		foreach ($this->scan($root)['entries'] as $entry) {
-			$file = $entry['file'];
-			$book = $indexed[$file->getId()] ?? null;
-			unset($indexed[$file->getId()]);
-			if ($budget > 0 && $this->needsIndexing($file, $book)) {
+			$folderId = $entry['folder']->getId();
+			$book = $indexed[$folderId] ?? null;
+			unset($indexed[$folderId]);
+			if ($budget > 0 && $this->needsIndexing($entry['file'], $book)) {
 				$budget--;
-				$this->index($user, $file, $book);
+				$this->index($user, $entry['folder'], $entry['file'], $book);
 			}
 		}
 
@@ -181,8 +182,13 @@ class LibraryService {
 		return $this->getLibrary($user);
 	}
 
+	/**
+	 * New books, changed EPUBs and EPUBs which were replaced by another file
+	 */
 	private function needsIndexing(File $file, ?Book $book): bool {
-		return $book === null || $book->getFileMtime() !== $file->getMTime();
+		return $book === null
+			|| $book->getFileId() !== $file->getId()
+			|| $book->getFileMtime() !== $file->getMTime();
 	}
 
 	/**
@@ -264,21 +270,21 @@ class LibraryService {
 			fclose($stream);
 		}
 
-		$book = $this->saveMetadata($user, $file, null, $meta, time());
-		return $this->getBook($user, $book->getFileId());
+		$this->saveMetadata($user, $bookFolder, $file, null, $meta, time());
+		return $this->getBook($user, $bookFolder->getId());
 	}
 
 	/**
 	 * @return BookLibraryBook
 	 */
-	public function getBook(IUser $user, int $fileId): array {
+	public function getBook(IUser $user, int $id): array {
 		$root = $this->findLibraryFolder($user);
 		if ($root === null) {
 			throw new LibraryException($this->l10n->t('Book not found'), 404);
 		}
-		$entry = $this->findEntry($root, $fileId);
+		$entry = $this->findEntry($root, $id);
 		try {
-			$book = $this->mapper->findByFileId($user->getUID(), $fileId);
+			$book = $this->mapper->findByFolderId($user->getUID(), $id);
 		} catch (DoesNotExistException) {
 			$book = null; // not indexed yet
 		}
@@ -294,13 +300,13 @@ class LibraryService {
 	 * @param array{title?: ?string, authors?: string[], shelf?: ?string, tags?: string[], status?: string, finishedAt?: ?int, upNext?: bool, rating?: ?int} $data
 	 * @return BookLibraryBook
 	 */
-	public function updateBook(IUser $user, int $fileId, array $data): array {
+	public function updateBook(IUser $user, int $id, array $data): array {
 		$root = $this->getLibraryFolder($user);
-		$entry = $this->findEntry($root, $fileId);
+		$entry = $this->findEntry($root, $id);
 		try {
-			$book = $this->mapper->findByFileId($user->getUID(), $fileId);
+			$book = $this->mapper->findByFolderId($user->getUID(), $id);
 		} catch (DoesNotExistException) {
-			$book = $this->index($user, $entry['file'], null);
+			$book = $this->index($user, $entry['folder'], $entry['file'], null);
 		}
 
 		if (array_key_exists('title', $data)) {
@@ -351,24 +357,24 @@ class LibraryService {
 			$this->mapper->update($book);
 		}
 
-		return $this->getBook($user, $fileId);
+		return $this->getBook($user, $id);
 	}
 
 	/**
 	 * Store the order of the "Up next" list. Books of the list which are
-	 * missing in $fileIds are appended in their current order.
+	 * missing in $ids are appended in their current order.
 	 *
-	 * @param int[] $fileIds
+	 * @param int[] $ids book ids
 	 */
-	public function reorderUpNext(IUser $user, array $fileIds): void {
+	public function reorderUpNext(IUser $user, array $ids): void {
 		$books = $this->mapper->findAllForUser($user->getUID());
 		$current = array_filter($books, fn (Book $book) => $book->getUpNext() !== null);
 		uasort($current, fn (Book $a, Book $b) => $a->getUpNext() <=> $b->getUpNext());
 
 		$order = [];
-		foreach ($fileIds as $fileId) {
-			if (isset($current[(int)$fileId])) {
-				$order[(int)$fileId] = $current[(int)$fileId];
+		foreach ($ids as $id) {
+			if (isset($current[(int)$id])) {
+				$order[(int)$id] = $current[(int)$id];
 			}
 		}
 		$order += $current;
@@ -447,19 +453,19 @@ class LibraryService {
 	/**
 	 * Moves the whole book folder to the trash bin.
 	 */
-	public function deleteBook(IUser $user, int $fileId): void {
+	public function deleteBook(IUser $user, int $id): void {
 		$root = $this->getLibraryFolder($user);
-		$entry = $this->findEntry($root, $fileId);
+		$entry = $this->findEntry($root, $id);
 		$entry['folder']->delete();
 		try {
-			$this->mapper->delete($this->mapper->findByFileId($user->getUID(), $fileId));
+			$this->mapper->delete($this->mapper->findByFolderId($user->getUID(), $id));
 		} catch (DoesNotExistException) {
 		}
-		$this->covers->deleteUnused([$fileId]);
+		$this->covers->deleteUnused([$id]);
 	}
 
-	public function getNotes(IUser $user, int $fileId): string {
-		$entry = $this->findEntry($this->getLibraryFolder($user), $fileId);
+	public function getNotes(IUser $user, int $id): string {
+		$entry = $this->findEntry($this->getLibraryFolder($user), $id);
 		try {
 			$notes = $entry['folder']->get(self::NOTES_FILE);
 			return $notes instanceof File ? $notes->getContent() : '';
@@ -468,8 +474,8 @@ class LibraryService {
 		}
 	}
 
-	public function setNotes(IUser $user, int $fileId, string $content): void {
-		$entry = $this->findEntry($this->getLibraryFolder($user), $fileId);
+	public function setNotes(IUser $user, int $id, string $content): void {
+		$entry = $this->findEntry($this->getLibraryFolder($user), $id);
 		/** @var Folder $folder */
 		$folder = $entry['folder'];
 		try {
@@ -519,9 +525,9 @@ class LibraryService {
 		$folder->delete();
 	}
 
-	public function hasBook(IUser $user, int $fileId): bool {
+	public function hasBook(IUser $user, int $id): bool {
 		try {
-			$this->mapper->findByFileId($user->getUID(), $fileId);
+			$this->mapper->findByFolderId($user->getUID(), $id);
 			return true;
 		} catch (DoesNotExistException) {
 			return false;
@@ -551,6 +557,11 @@ class LibraryService {
 				$byDepth[count($parts)][] = ['file' => $file, 'parts' => $parts];
 			}
 		}
+		// the same EPUB wins as in findEntry() if a folder has several
+		foreach ($byDepth as &$items) {
+			usort($items, fn ($a, $b) => strnatcasecmp($a['file']->getPath(), $b['file']->getPath()));
+		}
+		unset($items);
 
 		// a top level folder is a shelf if it contains book folders
 		$shelves = [];
@@ -612,9 +623,9 @@ class LibraryService {
 		}
 	}
 
-	private function index(IUser $user, File $file, ?Book $book): Book {
+	private function index(IUser $user, Folder $folder, File $file, ?Book $book): Book {
 		$meta = $this->parseFile($file);
-		return $this->saveMetadata($user, $file, $book, $meta ?? new EpubMetadata(), $file->getUploadTime() ?: $file->getMTime());
+		return $this->saveMetadata($user, $folder, $file, $book, $meta ?? new EpubMetadata(), $file->getUploadTime() ?: $file->getMTime());
 	}
 
 	/**
@@ -678,10 +689,11 @@ class LibraryService {
 		return array_values($authors);
 	}
 
-	private function saveMetadata(IUser $user, File $file, ?Book $book, EpubMetadata $meta, int $addedAt): Book {
+	private function saveMetadata(IUser $user, Folder $folder, File $file, ?Book $book, EpubMetadata $meta, int $addedAt): Book {
 		$isNew = $book === null;
 		$book ??= new Book();
 		$book->setUserId($user->getUID());
+		$book->setFolderId($folder->getId());
 		$book->setFileId($file->getId());
 		$book->setTitle($this->truncate($meta->title, Book::TITLE_MAX_LENGTH));
 		$book->setAuthorList($meta->authors);
@@ -689,7 +701,7 @@ class LibraryService {
 		$book->setPublisher($this->truncate($meta->publisher, 512));
 		$book->setPublished($this->truncate($meta->published, 64));
 		$book->setDescription($meta->description);
-		$book->setHasCover($meta->cover !== null && $this->covers->store($file->getId(), $meta->cover));
+		$book->setHasCover($meta->cover !== null && $this->covers->store($folder->getId(), $meta->cover));
 		$book->setFileMtime($file->getMTime());
 		if ($isNew) {
 			$book->setAddedAt($addedAt);
@@ -700,27 +712,65 @@ class LibraryService {
 					throw $e;
 				}
 				// indexed by a parallel request (e.g. a second browser tab) in the meantime
-				return $this->mapper->findByFileId($user->getUID(), $file->getId());
+				return $this->mapper->findByFolderId($user->getUID(), $folder->getId());
 			}
 		}
 		return $this->mapper->update($book);
 	}
 
 	/**
+	 * Find a book by its id, the file id of its folder. Follows the same
+	 * rules as scan().
+	 *
 	 * @return array{file: File, folder: Folder, shelf: ?string}
+	 * @throws LibraryException if the folder is not a book in the library
 	 */
-	private function findEntry(Folder $root, int $fileId): array {
-		$file = $root->getFirstNodeById($fileId);
-		if (!$file instanceof File) {
-			throw new LibraryException($this->l10n->t('Book not found'), 404);
+	private function findEntry(Folder $root, int $id): array {
+		$notFound = new LibraryException($this->l10n->t('Book not found'), 404);
+		$folder = $root->getFirstNodeById($id);
+		if (!$folder instanceof Folder || $folder->getId() === $root->getId()) {
+			throw $notFound;
 		}
-		$parts = explode('/', substr($file->getPath(), strlen($root->getPath()) + 1));
+		$parts = explode('/', substr($folder->getPath(), strlen($root->getPath()) + 1));
+		if (array_filter($parts, fn ($p) => str_starts_with($p, '.')) !== []) {
+			throw $notFound;
+		}
 		$shelf = match (count($parts)) {
-			3 => $parts[0],
-			2 => null,
-			default => throw new LibraryException($this->l10n->t('Book not found'), 404),
+			2 => $parts[0],
+			1 => null,
+			default => throw $notFound,
 		};
-		return ['file' => $file, 'folder' => $file->getParent(), 'shelf' => $shelf];
+		// a top level folder with book folders in it is a shelf, not a book
+		if ($shelf === null && $this->containsBookFolders($folder)) {
+			throw $notFound;
+		}
+		$file = $this->findEpub($folder) ?? throw $notFound;
+		return ['file' => $file, 'folder' => $folder, 'shelf' => $shelf];
+	}
+
+	/**
+	 * The EPUB directly in a book folder, the first by name if there are several
+	 */
+	private function findEpub(Folder $folder): ?File {
+		$epubs = array_filter(
+			$folder->getDirectoryListing(),
+			fn ($node) => $node instanceof File
+				&& $node->getMimetype() === self::EPUB_MIME
+				&& !str_starts_with($node->getName(), '.'),
+		);
+		usort($epubs, fn ($a, $b) => strnatcasecmp($a->getName(), $b->getName()));
+		return $epubs[0] ?? null;
+	}
+
+	private function containsBookFolders(Folder $folder): bool {
+		$prefix = $folder->getPath() . '/';
+		foreach ($folder->searchByMime(self::EPUB_MIME) as $file) {
+			$parts = explode('/', substr($file->getPath(), strlen($prefix)));
+			if (count($parts) === 2 && !str_starts_with($parts[0], '.') && !str_starts_with($parts[1], '.')) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private function getShelfFolder(Folder $root, string $name, bool $create): Folder {
@@ -769,8 +819,8 @@ class LibraryService {
 		/** @var Folder $folder */
 		$folder = $entry['folder'];
 		return [
-			'id' => $file->getId(),
-			'folderId' => $folder->getId(),
+			'id' => $folder->getId(),
+			'fileId' => $file->getId(),
 			'fileName' => $file->getName(),
 			'folderName' => $folder->getName(),
 			'path' => $this->relativeToUserFolder($folder->getPath()),

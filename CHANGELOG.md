@@ -2,14 +2,14 @@
 
 All notable changes to this app are documented in this file.
 
-## 0.1.4 – unreleased
+## 0.1.5 – unreleased
 
 First version.
 
 ### Added
 
 - Library overview with the books you are reading, your "Up next" list, recently added books and your shelves
-- Shelves are folders in the library folder, every book has its own folder
+- Shelves are folders in the library folder, every book has its own folder. Renaming a book folder, moving it to another shelf or replacing its EPUB keeps the reading status, rating and tags
 - Title, authors, language, publisher, description and cover are read from EPUB 2 and EPUB 3 files
 - Tags, using the Nextcloud system tags
 - Authors index (A–Z) and a page per author

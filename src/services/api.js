@@ -60,6 +60,6 @@ const encodePath = (path) => path.split('/').map(encodeURIComponent).join('/')
 
 export const downloadUrl = (book) => generateRemoteUrl('dav') + '/files/' + encodeURIComponent(getCurrentUser().uid) + encodePath(`${book.path}/${book.fileName}`)
 
-export const filesAppUrl = (book) => generateUrl('/apps/files/files/{id}?dir={dir}', { id: book.folderId, dir: book.path })
+export const filesAppUrl = (book) => generateUrl('/apps/files/files/{id}?dir={dir}', { id: book.id, dir: book.path })
 
-export const openInFilesUrl = (book) => generateUrl('/apps/files/files/{id}?dir={dir}&openfile=true', { id: book.id, dir: book.path })
+export const openInFilesUrl = (book) => generateUrl('/apps/files/files/{id}?dir={dir}&openfile=true', { id: book.fileId, dir: book.path })

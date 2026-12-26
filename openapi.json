@@ -40,7 +40,7 @@
                 "type": "object",
                 "required": [
                     "id",
-                    "folderId",
+                    "fileId",
                     "fileName",
                     "folderName",
                     "path",
@@ -68,7 +68,7 @@
                         "type": "integer",
                         "format": "int64"
                     },
-                    "folderId": {
+                    "fileId": {
                         "type": "integer",
                         "format": "int64"
                     },
@@ -1328,7 +1328,7 @@
                     {
                         "name": "id",
                         "in": "path",
-                        "description": "File id of the EPUB file",
+                        "description": "Id of the book, the file id of its folder",
                         "required": true,
                         "schema": {
                             "type": "integer",
@@ -1576,7 +1576,7 @@
                     {
                         "name": "id",
                         "in": "path",
-                        "description": "File id of the EPUB file",
+                        "description": "Id of the book, the file id of its folder",
                         "required": true,
                         "schema": {
                             "type": "integer",
@@ -1823,7 +1823,7 @@
                     {
                         "name": "id",
                         "in": "path",
-                        "description": "File id of the EPUB file",
+                        "description": "Id of the book, the file id of its folder",
                         "required": true,
                         "schema": {
                             "type": "integer",
@@ -2071,7 +2071,7 @@
                     {
                         "name": "id",
                         "in": "path",
-                        "description": "File id of the EPUB file",
+                        "description": "Id of the book, the file id of its folder",
                         "required": true,
                         "schema": {
                             "type": "integer",
@@ -2343,7 +2343,7 @@
                     {
                         "name": "id",
                         "in": "path",
-                        "description": "File id of the EPUB file",
+                        "description": "Id of the book, the file id of its folder",
                         "required": true,
                         "schema": {
                             "type": "integer",
@@ -2606,7 +2606,7 @@
                                     "ids": {
                                         "type": "array",
                                         "default": [],
-                                        "description": "File ids of the books in the new order, books of the list which are missing are appended",
+                                        "description": "Ids of the books in the new order, books of the list which are missing are appended",
                                         "items": {
                                             "type": "integer",
                                             "format": "int64"

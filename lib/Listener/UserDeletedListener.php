@@ -35,8 +35,8 @@ class UserDeletedListener implements IEventListener {
 			return;
 		}
 		$userId = $event->getUser()->getUID();
-		$fileIds = $this->mapper->findFileIdsForUser($userId);
+		$folderIds = $this->mapper->findFolderIdsForUser($userId);
 		$this->mapper->deleteByUser($userId);
-		$this->covers->deleteUnused($fileIds);
+		$this->covers->deleteUnused($folderIds);
 	}
 }

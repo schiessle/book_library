@@ -89,6 +89,7 @@ class LibraryServiceTest extends TestCase {
 		$file->method('getName')->willReturn(basename($relativePath));
 		$file->method('getMTime')->willReturn($mtime);
 		$file->method('getSize')->willReturn(1234);
+		$file->method('getMimetype')->willReturn('application/epub+zip');
 		$parent = $this->folder(dirname(self::ROOT . '/' . $relativePath));
 		$file->method('getParent')->willReturn($parent);
 		return $file;
@@ -99,14 +100,18 @@ class LibraryServiceTest extends TestCase {
 	 */
 	private function existingBook(string $status = Book::STATUS_UNREAD): Book {
 		$file = $this->epub('Shelf/Book/book.epub');
-		$this->root->method('getFirstNodeById')->with($file->getId())->willReturn($file);
+		$folder = $file->getParent();
+		$folder->method('getDirectoryListing')->willReturn([$file]);
+		$this->root->method('getFirstNodeById')->with($folder->getId())->willReturn($folder);
 		$book = new Book();
 		$book->setId(1);
 		$book->setUserId('alice');
+		$book->setFolderId($folder->getId());
 		$book->setFileId($file->getId());
 		$book->setStatus($status);
 		$book->resetUpdatedFields();
-		$this->mapper->method('findByFileId')->willReturn($book);
+		$this->mapper->method('findByFolderId')->willReturn($book);
+		$this->tags->method('getTagsForFolders')->willReturn([]);
 		return $book;
 	}
 
@@ -131,7 +136,7 @@ class LibraryServiceTest extends TestCase {
 
 		$this->expectException(LibraryException::class);
 		$this->expectExceptionMessage($message);
-		$this->service->updateBook($this->user, $book->getFileId(), $changes);
+		$this->service->updateBook($this->user, $book->getFolderId(), $changes);
 	}
 
 	public function testFinishingABookTakesItOffUpNext(): void {
@@ -140,7 +145,7 @@ class LibraryServiceTest extends TestCase {
 		$book->resetUpdatedFields();
 		$this->mapper->expects($this->once())->method('update')->with($book)->willReturnArgument(0);
 
-		$this->service->updateBook($this->user, $book->getFileId(), ['status' => 'read', 'rating' => '5']);
+		$this->service->updateBook($this->user, $book->getFolderId(), ['status' => 'read', 'rating' => '5']);
 
 		$this->assertSame(Book::STATUS_READ, $book->getStatus());
 		$this->assertSame(5, $book->getRating());
@@ -153,7 +158,7 @@ class LibraryServiceTest extends TestCase {
 		$book->setRating(4);
 		$book->resetUpdatedFields();
 
-		$this->service->updateBook($this->user, $book->getFileId(), ['status' => 'reading']);
+		$this->service->updateBook($this->user, $book->getFolderId(), ['status' => 'reading']);
 
 		$this->assertSame(4, $book->getRating());
 		$this->assertNull($book->getFinishedAt());
@@ -164,7 +169,7 @@ class LibraryServiceTest extends TestCase {
 		$book->setRating(4);
 		$book->resetUpdatedFields();
 
-		$this->service->updateBook($this->user, $book->getFileId(), ['rating' => '']);
+		$this->service->updateBook($this->user, $book->getFolderId(), ['rating' => '']);
 
 		$this->assertNull($book->getRating());
 	}
@@ -209,6 +214,62 @@ class LibraryServiceTest extends TestCase {
 		// not indexed yet, so the folder name is used as title
 		$this->assertSame(2, $library['pending']);
 		$this->assertSame(['Dune', 'Emma'], array_column($library['books'], 'title'));
+	}
+
+	public function testTheBookIdIsTheFolderId(): void {
+		$book = $this->existingBook();
+
+		$result = $this->service->getBook($this->user, $book->getFolderId());
+
+		$this->assertSame($book->getFolderId(), $result['id']);
+		$this->assertSame($book->getFileId(), $result['fileId']);
+		$this->assertSame('Shelf', $result['shelf']);
+		$this->assertSame('/books/Shelf/Book', $result['path']);
+	}
+
+	public function testAShelfIsNotABook(): void {
+		$shelf = $this->folder(self::ROOT . '/Classics');
+		$shelf->method('searchByMime')->willReturn([$this->epub('Classics/Emma/emma.epub')]);
+		$this->root->method('getFirstNodeById')->willReturn($shelf);
+
+		try {
+			$this->service->getBook($this->user, $shelf->getId());
+			$this->fail('A shelf was returned as book');
+		} catch (LibraryException $e) {
+			$this->assertSame(404, $e->getStatus());
+		}
+	}
+
+	public function testABookFolderWithoutEpubIsNotFound(): void {
+		$folder = $this->folder(self::ROOT . '/Shelf/Empty');
+		$folder->method('getDirectoryListing')->willReturn([]);
+		$this->root->method('getFirstNodeById')->willReturn($folder);
+
+		try {
+			$this->service->getBook($this->user, $folder->getId());
+			$this->fail('A folder without EPUB was returned as book');
+		} catch (LibraryException $e) {
+			$this->assertSame(404, $e->getStatus());
+		}
+	}
+
+	public function testAReplacedEpubIsIndexedAgain(): void {
+		$file = $this->epub('Emma/emma.epub');
+		$this->root->method('searchByMime')->willReturn([$file]);
+		$this->root->method('getDirectoryListing')->willReturn([$file->getParent()]);
+		$book = new Book();
+		$book->setFolderId($file->getParent()->getId());
+		$book->setFileId($file->getId() + 1000); // the EPUB which was there before
+		$book->setFileMtime($file->getMTime());
+		$this->mapper->method('findAllForUser')->willReturn([$book->getFolderId() => $book]);
+		$this->tags->method('getTagsForFolders')->willReturn([]);
+		$this->tags->method('getAssignableTags')->willReturn([]);
+
+		$library = $this->service->getLibrary($this->user);
+
+		$this->assertSame(1, $library['pending']);
+		$this->assertSame(0, $library['removed']);
+		$this->assertSame($book->getFolderId(), $library['books'][0]['id']);
 	}
 
 	public function testHomeFolderCanNotBeTheLibrary(): void {

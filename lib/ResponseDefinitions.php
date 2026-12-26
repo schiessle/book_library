@@ -33,7 +33,7 @@ namespace OCA\BookLibrary;
  *
  * @psalm-type BookLibraryBook = array{
  *     id: int,
- *     folderId: int,
+ *     fileId: int,
  *     fileName: string,
  *     folderName: string,
  *     path: string,
