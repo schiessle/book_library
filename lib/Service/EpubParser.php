@@ -201,9 +201,9 @@ class EpubParser {
 		// EPUB 3: <meta refines="#id" property="file-as">Rowling, J. K.</meta>
 		$id = $node->getAttribute('id');
 		if ($id !== '') {
-			$refines = $xpath->query("//*[local-name()='meta'][@refines='#$id'][@property='file-as']");
-			if ($refines !== false && $refines->length > 0) {
-				return $this->clean($refines->item(0)->textContent);
+			$fileAs = $this->firstElementText($xpath, "//*[local-name()='meta'][@refines='#$id'][@property='file-as']");
+			if ($fileAs !== null) {
+				return $this->clean($fileAs);
 			}
 		}
 		return null;
@@ -219,12 +219,18 @@ class EpubParser {
 		// EPUB 3: <meta refines="#id" property="role">aut</meta>
 		$id = $node->getAttribute('id');
 		if ($id !== '') {
-			$refines = $xpath->query("//*[local-name()='meta'][@refines='#$id'][@property='role']");
-			if ($refines !== false && $refines->length > 0) {
-				return strtolower(trim($refines->item(0)->textContent));
+			$role = $this->firstElementText($xpath, "//*[local-name()='meta'][@refines='#$id'][@property='role']");
+			if ($role !== null) {
+				return strtolower(trim($role));
 			}
 		}
 		return null;
+	}
+
+	private function firstElementText(DOMXPath $xpath, string $query): ?string {
+		$nodes = $xpath->query($query);
+		$node = $nodes === false ? null : $nodes->item(0);
+		return $node instanceof DOMElement ? $node->textContent : null;
 	}
 
 	private function findCoverHref(DOMXPath $xpath): ?string {
