@@ -1,39 +1,42 @@
 # SPDX-FileCopyrightText: 2026 Bjoern Schiessle
 # SPDX-License-Identifier: CC0-1.0
 #
-# Minor and patch updates are grouped into one pull request per ecosystem
-# and month. Major updates come as separate pull requests, as they may need
-# code changes. Security updates are not affected by the schedule.
+# Minor and patch updates are grouped into one pull request per ecosystem.
+# Major updates come as separate pull requests, as they may need code
+# changes; one which can't be installed yet stays open (red) as a reminder.
+# Security updates are not affected by the schedule.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: monthly
+      interval: weekly
+    # failing major updates stay open as a reminder, so leave room for the others
+    open-pull-requests-limit: 10
     commit-message:
       prefix: "chore(deps)"
     groups:
+      # Tools which depend on each other come in one pull request, so a new
+      # major version of the Nextcloud config brings the matching vite and
+      # sass along. A dependency goes into the first group it matches.
+      build-tools:
+        patterns:
+          - "vite"
+          - "@vitejs/*"
+          - "sass"
+          - "@nextcloud/vite-config"
+          - "@nextcloud/browserslist-config"
+      lint-tools:
+        patterns:
+          - "eslint"
+          - "@nextcloud/eslint-config"
+          - "stylelint"
+          - "stylelint-config-*"
+          - "@nextcloud/stylelint-config"
       npm-minor-and-patch:
         patterns: ["*"]
         update-types: [minor, patch]
-    ignore:
-      # Major versions of the Nextcloud libraries decide which Nextcloud
-      # versions the app supports, so they are updated on purpose.
-      - dependency-name: "@nextcloud/*"
-        update-types: ["version-update:semver-major"]
-      # The Nextcloud build and lint configs pin the major versions of these
-      # tools, so they can only be updated together with those configs.
-      - dependency-name: "vite"
-        update-types: ["version-update:semver-major"]
-      # sass has to match vite (vite 7 supports sass 1 only)
-      - dependency-name: "sass"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "eslint"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "stylelint"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "stylelint-config-*"
-        update-types: ["version-update:semver-major"]
+      # major updates of the other packages (e.g. @nextcloud/vue) come one by one
 
   - package-ecosystem: composer
     directories:
