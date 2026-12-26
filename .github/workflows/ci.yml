@@ -29,8 +29,8 @@ jobs:
       - run: composer lint
       - run: composer cs:check
       - run: composer psalm
-      - name: openapi.json is up to date
-        run: composer openapi && git diff --exit-code openapi.json
+      - name: The OpenAPI files are up to date
+        run: composer openapi && git diff --exit-code openapi.json openapi-administration.json openapi-full.json
 
   phpunit:
     name: PHPUnit (Nextcloud ${{ matrix.server }}, PHP ${{ matrix.php }})

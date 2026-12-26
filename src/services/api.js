@@ -86,6 +86,44 @@ export const deleteShelf = async (name) => axios.delete(url('/shelves'), { ...co
 
 export const saveSettings = async (libraryPath) => data(await axios.put(url('/settings'), { libraryPath }, config))
 
+/**
+ * Search the online catalogs for books
+ *
+ * @param {string} query title and author, or an ISBN
+ * @return {Promise<object[]>} the books found
+ */
+export const searchOnline = async (query) => data(await axios.get(url('/lookup'), { ...config, params: { query } })).results
+
+/**
+ * URL of a cover found by the online search, downloaded by the server
+ *
+ * @param {string} reference the candidate's cover reference
+ */
+export const lookupCoverUrl = (reference) => generateUrl('/apps/book_library/lookup/cover/{reference}', { reference })
+
+/**
+ * Download a cover found by the online search
+ *
+ * @param {string} reference the candidate's cover reference
+ * @return {Promise<File>} the image
+ */
+export async function fetchLookupCover(reference) {
+	const response = await axios.get(lookupCoverUrl(reference), { responseType: 'blob' })
+	const type = response.data.type
+	const extension = { 'image/png': 'png', 'image/webp': 'webp' }[type] ?? 'jpg'
+	return new File([response.data], `cover.${extension}`, { type })
+}
+
+export const fetchLookupSettings = async () => data(await axios.get(url('/settings/lookup'), config))
+
+/**
+ * Change the settings of the online search (admins only)
+ *
+ * @param {boolean} enabled whether users can search online
+ * @param {string|null} googleBooksKey the API key, empty to remove it, null to keep it
+ */
+export const saveLookupSettings = async (enabled, googleBooksKey = null) => data(await axios.put(url('/settings/lookup'), { enabled, googleBooksKey }, config))
+
 export const coverUrl = (book) => generateUrl('/apps/book_library/cover/{id}?v={v}', { id: book.id, v: book.coverVersion })
 
 const encodePath = (path) => path.split('/').map(encodeURIComponent).join('/')

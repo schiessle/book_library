@@ -26,6 +26,25 @@ namespace OCA\BookLibrary;
  *     count: int,
  * }
  *
+ * @psalm-type BookLibraryCandidate = array{
+ *     source: string,
+ *     title: string,
+ *     authors: list<string>,
+ *     isbn: ?string,
+ *     publisher: ?string,
+ *     published: ?string,
+ *     language: ?string,
+ *     description: ?string,
+ *     cover: ?string,
+ *     link: ?string,
+ * }
+ *
+ * @psalm-type BookLibraryLookupSettings = array{
+ *     enabled: bool,
+ *     googleBooks: bool,
+ *     sources: array<string, string>,
+ * }
+ *
  * @psalm-type BookLibraryShelf = array{
  *     name: string,
  *     count: int,

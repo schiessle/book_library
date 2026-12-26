@@ -2,7 +2,7 @@
 
 All notable changes to this app are documented in this file.
 
-## 0.1.6 – unreleased
+## 0.1.7 – unreleased
 
 First version.
 
@@ -19,4 +19,5 @@ First version.
 - EPUB files which are not in a book folder yet are moved into one when you ask for it
 - Lists remember their sort order
 - Paper books: a book folder with a `metadata.opf` instead of an EPUB file, added and edited in the app. The EPUB file can be added later
+- Online search for the details and the cover of a book in Open Library, the German National Library and (with an API key) Google Books. Off by default, admins turn it on in the library settings
 - Edit title, authors, ISBN, publisher, publication date, language, description and cover of every book. The changes are saved in a `metadata.opf` next to the book, existing files (e.g. from Calibre) keep everything the app doesn't show

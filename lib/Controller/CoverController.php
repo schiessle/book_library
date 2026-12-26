@@ -10,7 +10,9 @@ declare(strict_types=1);
 namespace OCA\BookLibrary\Controller;
 
 use OCA\BookLibrary\AppInfo\Application;
+use OCA\BookLibrary\Lookup\LookupService;
 use OCA\BookLibrary\Service\CoverService;
+use OCA\BookLibrary\Service\LibraryException;
 use OCA\BookLibrary\Service\LibraryService;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http;
@@ -18,6 +20,8 @@ use OCP\AppFramework\Http\Attribute\FrontpageRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\Attribute\OpenAPI;
+use OCP\AppFramework\Http\Attribute\UserRateLimit;
+use OCP\AppFramework\Http\DataDisplayResponse;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\AppFramework\Http\FileDisplayResponse;
 use OCP\Files\NotFoundException;
@@ -30,6 +34,7 @@ class CoverController extends Controller {
 		private IUserSession $userSession,
 		private LibraryService $library,
 		private CoverService $covers,
+		private LookupService $lookup,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -58,6 +63,29 @@ class CoverController extends Controller {
 		}
 		$response = new FileDisplayResponse($cover, Http::STATUS_OK, ['Content-Type' => $mimeType]);
 		$response->cacheFor(7 * 24 * 3600, false, true);
+		return $response;
+	}
+
+	/**
+	 * Cover of a book found by the online search, downloaded by the server
+	 * so the browser doesn't contact the catalogs
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[UserRateLimit(limit: 120, period: 60)]
+	#[OpenAPI(OpenAPI::SCOPE_IGNORE)]
+	#[FrontpageRoute(verb: 'GET', url: '/lookup/cover/{reference}', requirements: ['reference' => '[a-z]+:[A-Za-z0-9_-]+'])]
+	public function lookupCover(string $reference): DataDisplayResponse|DataResponse {
+		try {
+			$cover = $this->lookup->fetchCover($reference);
+		} catch (LibraryException $e) {
+			return new DataResponse([], $e->getStatus());
+		}
+		if ($cover === null) {
+			return new DataResponse([], Http::STATUS_NOT_FOUND);
+		}
+		$response = new DataDisplayResponse($cover['data'], Http::STATUS_OK, ['Content-Type' => $cover['mimeType']]);
+		$response->cacheFor(24 * 3600, false, true);
 		return $response;
 	}
 }

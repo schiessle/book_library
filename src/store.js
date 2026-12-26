@@ -4,6 +4,7 @@
  */
 
 import { showError, showSuccess } from '@nextcloud/dialogs'
+import { loadState } from '@nextcloud/initial-state'
 import { computed, reactive } from 'vue'
 import { authorKey, authorSortName, compareNames, indexLetter } from './authors.js'
 import { n, t } from './l10n.js'
@@ -25,6 +26,8 @@ export const state = reactive({
 	uploads: [],
 	/** id of the book the "Rate the book" dialog is shown for */
 	ratingBookId: null,
+	/** whether the online search is on, and the names of the catalogs it searches */
+	lookup: loadState('book_library', 'lookup', { enabled: false, sources: [] }),
 })
 
 export const booksById = computed(() => new Map(state.books.map((book) => [book.id, book])))

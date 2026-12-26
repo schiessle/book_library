@@ -15,6 +15,7 @@ Book library turns a folder in your Nextcloud into a book shelf: it shows your b
 - **Library overview**: the books you are reading, your "Up next" list, the books you added recently and all your shelves at a glance
 - **Shelves**: sort your books onto shelves like "Classics" or "Science Fiction". Each shelf is a folder in your library
 - **Paper books**: add the books you read on paper, with title, authors, ISBN, publisher, year, language, description and a cover photo. If you get the ebook later, add the EPUB file to the book and keep its status, rating and notes
+- **Online search**: find the details and the cover of a book by title, author or ISBN in [Open Library](https://openlibrary.org), the catalog of the [German National Library](https://www.dnb.de) and, with an API key, [Google Books](https://books.google.com). Off until an admin turns it on, see below
 - **Metadata from the book**: title, authors, ISBN, language, publisher, year, description and cover are read from the EPUB file (EPUB 2 and EPUB 3). You can correct them; your changes are saved next to the book and win over the EPUB file
 - **Tags**: tag your books with the regular Nextcloud tags, so they show up in the Files app as well
 - **Authors**: an A–Z index of all authors, sorted by last name, and a page for each author
@@ -52,6 +53,20 @@ books/
 - You can add books in the app, or put EPUB files into the library with the Files app or the desktop client. When the app finds EPUB files which are not in a book folder yet, it shows them and moves them into a folder of their own when you ask it to.
 - Folders and files starting with a dot are ignored.
 - The metadata of the books is cached in the database. Your reading status, the "Up next" list and your ratings are only stored in the database.
+
+## Online search
+
+The search is off by default, because the catalogs see what is searched (titles, authors, ISBNs). They don't see who searches: the requests, and the downloads of the covers, come from the Nextcloud server. An admin turns the search on in the app's library settings, or with
+
+```bash
+occ config:app:set book_library online_lookup --value=1 --type=boolean
+```
+
+- **Open Library** is a free catalog of the Internet Archive with books from all over the world.
+- **German National Library** (Deutsche Nationalbibliothek) catalogs all books published in German or in Germany, and translations from German.
+- **Google Books** knows the most books, but needs an API key: requests without one share a daily quota which is used up most of the time. Create a key in the Google Cloud console with the "Books API" enabled and enter it in the library settings.
+
+The search respects the `has_internet_connection` system setting and the proxy of the instance. Results are cached for a day.
 
 ## Requirements
 
@@ -117,6 +132,7 @@ The app's frontend talks to an OCS API below `/ocs/v2.php/apps/book_library/api/
 - `lib/Service/OpfWriter.php`: writes the edited metadata to `metadata.opf`, keeping what the app doesn't manage
 - `lib/Service/CoverService.php`: scaled down covers in the app data folder
 - `lib/Service/TagService.php`: wrapper around the system tags API
+- `lib/Lookup/`: the online search: one class per catalog and `LookupService`, which combines them
 - `lib/Controller/ApiController.php`: the OCS API
 - `lib/Listener/UserDeletedListener.php`: removes the data of deleted users
 - `src/`: the Vue frontend
