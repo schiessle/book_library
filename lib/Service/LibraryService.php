@@ -1077,6 +1077,8 @@ class LibraryService {
 	}
 
 	private function folderName(string $title): string {
+		// control characters, e.g. from catalog data, don't belong in a file name
+		$title = preg_replace('/\p{Cc}/u', '', $title) ?? $title;
 		$name = trim($this->filenameValidator->sanitizeFilename(str_replace(['/', '\\'], '-', $title)));
 		$name = ltrim($name, '.');
 		if (mb_strlen($name) > 120) {
@@ -1130,11 +1132,15 @@ class LibraryService {
 		return '/' . ($parts[2] ?? '');
 	}
 
+	/**
+	 * The trimmed text without control characters (line breaks and tabs are
+	 * kept), null if nothing is left
+	 */
 	private function nullIfEmpty(mixed $value): ?string {
 		if ($value === null) {
 			return null;
 		}
-		$value = trim((string)$value);
+		$value = trim(preg_replace('/[^\P{Cc}\t\n\r]/u', '', (string)$value) ?? '');
 		return $value === '' ? null : $value;
 	}
 

@@ -175,10 +175,13 @@ class Dnb implements LookupSource {
 	}
 
 	/**
-	 * Trailing punctuation of catalog records removed, e.g. "Der Schwarm :"
+	 * Trailing punctuation of catalog records removed, e.g. "Der Schwarm :",
+	 * and control characters: MARC marks an article which is skipped for
+	 * sorting with U+0098 and U+009C, e.g. "<98>Die<9C> Schule".
 	 */
 	private function clean(?string $value): ?string {
-		$value = trim(preg_replace('/\s+/u', ' ', $value ?? '') ?? '', " \t\n:;,/=");
+		$value = preg_replace('/\p{Cc}/u', '', $value ?? '') ?? '';
+		$value = trim(preg_replace('/\s+/u', ' ', $value) ?? '', " \t\n:;,/=");
 		return $value === '' ? null : $value;
 	}
 

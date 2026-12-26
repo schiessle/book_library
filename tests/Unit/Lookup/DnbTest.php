@@ -23,7 +23,7 @@ class DnbTest extends TestCase {
 			<datafield tag="020" ind1=" " ind2=" "><subfield code="a">9783596164530</subfield><subfield code="9">978-3-596-16453-0</subfield></datafield>
 			<datafield tag="041" ind1=" " ind2=" "><subfield code="a">ger</subfield></datafield>
 			<datafield tag="100" ind1="1" ind2=" "><subfield code="a">Schätzing, Frank</subfield><subfield code="4">aut</subfield></datafield>
-			<datafield tag="245" ind1="1" ind2="0"><subfield code="a">Der Schwarm :</subfield><subfield code="b">Roman</subfield></datafield>
+			<datafield tag="245" ind1="1" ind2="0"><subfield code="a">Der Schwarm :</subfield><subfield code="b">Roman</subfield></datafield>
 			<datafield tag="264" ind1=" " ind2="1"><subfield code="a">Frankfurt am Main</subfield><subfield code="b">Fischer-Taschenbuch-Verl.</subfield><subfield code="c">[2005]</subfield></datafield>
 			<datafield tag="700" ind1="1" ind2=" "><subfield code="a">Some, Translator</subfield><subfield code="4">trl</subfield></datafield>
 		</record></recordData></record>
@@ -41,7 +41,7 @@ class DnbTest extends TestCase {
 
 		$this->assertCount(1, $candidates, 'records without title are skipped');
 		$book = $candidates[0];
-		$this->assertSame('Der Schwarm', $book->title);
+		$this->assertSame('Der Schwarm', $book->title, 'without punctuation and the non-sorting markers');
 		$this->assertSame(['Frank Schätzing'], $book->authors, 'only authors, not translators');
 		$this->assertSame('9783596164530', $book->isbn, 'the ISBN-13 wins');
 		$this->assertSame('Fischer-Taschenbuch-Verl.', $book->publisher);

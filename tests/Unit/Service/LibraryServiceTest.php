@@ -372,6 +372,32 @@ class LibraryServiceTest extends TestCase {
 		$this->assertStringContainsString('>9780316080682</dc:identifier>', (string)$written);
 	}
 
+	public function testControlCharactersAreRemovedFromTitlesAndFolderNames(): void {
+		$folder = $this->folder(self::ROOT . '/Die Schule');
+		$folder->method('searchByMime')->willReturn([]);
+		$this->root->method('getNonExistingName')->willReturnArgument(0);
+		// MARC data marks the article "Die" as not sorted with U+0098 and U+009C
+		$this->root->expects($this->once())->method('newFolder')->with('Die Schule')->willReturn($folder);
+		$written = null;
+		$folder->method('newFile')->willReturnCallback(function (string $name, string $xml) use (&$written) {
+			$written = $xml;
+			return $this->opf('Die Schule/metadata.opf', $xml);
+		});
+		$this->root->method('getFirstNodeById')->willReturn($folder);
+		$folder->method('getDirectoryListing')->willReturn([]);
+		$this->mapper->method('findByFolderId')->willReturnCallback(fn () => $this->inserted);
+		$this->tags->method('getTagsForFolders')->willReturn([]);
+
+		try {
+			$this->service->createPaperBook($this->user, ['title' => "\u{98}Die\u{9C} Schule", 'description' => "Line 1\nLine 2"]);
+		} catch (LibraryException) {
+			// the mocked folder has no files, so the book itself is not found afterwards
+		}
+
+		$this->assertStringContainsString('<dc:title>Die Schule</dc:title>', (string)$written);
+		$this->assertStringContainsString("Line 1\nLine 2", (string)$written);
+	}
+
 	public function testEditingAnEbookOnlyWritesTheChangedFields(): void {
 		$book = $this->existingBook();
 		$folder = $this->root->getFirstNodeById($book->getFolderId());
