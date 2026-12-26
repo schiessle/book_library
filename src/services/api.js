@@ -41,6 +41,38 @@ export async function uploadBook(file, shelf, onProgress) {
 	return data(await axios.post(url('/books'), form, { ...config, onUploadProgress: onProgress }))
 }
 
+/**
+ * Add a paper book
+ *
+ * @param {object} fields title, authors, isbn, language, publisher, published, description and shelf
+ */
+export const createPaperBook = async (fields) => data(await axios.post(url('/books/paper'), fields, config))
+
+/**
+ * Add the EPUB file to a paper book
+ *
+ * @param {number} id the book id
+ * @param {File} file the epub file
+ * @param {(event: import("axios").AxiosProgressEvent) => void} onProgress called with the upload progress
+ */
+export async function addEpub(id, file, onProgress) {
+	const form = new FormData()
+	form.append('book', file)
+	return data(await axios.post(url(`/books/${id}/epub`), form, { ...config, onUploadProgress: onProgress }))
+}
+
+/**
+ * Set the cover image of a book
+ *
+ * @param {number} id the book id
+ * @param {File} file JPEG, PNG or WebP image
+ */
+export async function setCover(id, file) {
+	const form = new FormData()
+	form.append('cover', file)
+	return data(await axios.post(url(`/books/${id}/cover`), form, config))
+}
+
 export const updateBook = async (id, changes) => data(await axios.put(url(`/books/${id}`), changes, config))
 export const reorderUpNext = async (ids) => axios.put(url('/upnext'), { ids }, config)
 export const deleteBook = async (id) => axios.delete(url(`/books/${id}`), config)
@@ -61,5 +93,3 @@ const encodePath = (path) => path.split('/').map(encodeURIComponent).join('/')
 export const downloadUrl = (book) => generateRemoteUrl('dav') + '/files/' + encodeURIComponent(getCurrentUser().uid) + encodePath(`${book.path}/${book.fileName}`)
 
 export const filesAppUrl = (book) => generateUrl('/apps/files/files/{id}?dir={dir}', { id: book.id, dir: book.path })
-
-export const openInFilesUrl = (book) => generateUrl('/apps/files/files/{id}?dir={dir}&openfile=true', { id: book.fileId, dir: book.path })

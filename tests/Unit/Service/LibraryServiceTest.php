@@ -15,6 +15,7 @@ use OCA\BookLibrary\Service\CoverService;
 use OCA\BookLibrary\Service\EpubParser;
 use OCA\BookLibrary\Service\LibraryException;
 use OCA\BookLibrary\Service\LibraryService;
+use OCA\BookLibrary\Service\OpfWriter;
 use OCA\BookLibrary\Service\TagService;
 use OCP\Config\IUserConfig;
 use OCP\Files\File;
@@ -38,6 +39,9 @@ class LibraryServiceTest extends TestCase {
 	private IUser&MockObject $user;
 	private LibraryService $service;
 	private int $nextId = 100;
+	private ?Book $inserted = null;
+	/** @var array<string, array<string, list<File>>> results of Folder::search() by folder path and query */
+	private array $searches = [];
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -55,16 +59,21 @@ class LibraryServiceTest extends TestCase {
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnCallback(fn (string $text, array $params = []) => vsprintf($text, $params));
 
+		$filenameValidator = $this->createMock(IFilenameValidator::class);
+		$filenameValidator->method('sanitizeFilename')->willReturnArgument(0);
 		$this->mapper = $this->createMock(BookMapper::class);
+		$this->mapper->method('update')->willReturnArgument(0);
+		$this->mapper->method('insert')->willReturnCallback(fn (Book $book) => $this->inserted = $book);
 		$this->tags = $this->createMock(TagService::class);
 		$this->service = new LibraryService(
 			$rootFolder,
 			$userConfig,
 			$this->mapper,
-			$this->createMock(EpubParser::class),
+			new EpubParser(),
+			new OpfWriter(),
 			$this->createMock(CoverService::class),
 			$this->tags,
-			$this->createMock(IFilenameValidator::class),
+			$filenameValidator,
 			$l10n,
 			$this->createMock(ITempManager::class),
 			$this->createMock(LoggerInterface::class),
@@ -76,6 +85,7 @@ class LibraryServiceTest extends TestCase {
 		$folder->method('getId')->willReturn($this->nextId++);
 		$folder->method('getPath')->willReturn($path);
 		$folder->method('getName')->willReturn(basename($path));
+		$folder->method('search')->willReturnCallback(fn (string $query) => $this->searches[$path][$query] ?? []);
 		return $folder;
 	}
 
@@ -90,6 +100,7 @@ class LibraryServiceTest extends TestCase {
 		$file->method('getMTime')->willReturn($mtime);
 		$file->method('getSize')->willReturn(1234);
 		$file->method('getMimetype')->willReturn('application/epub+zip');
+		$file->method('fopen')->willReturn(false);
 		$parent = $this->folder(dirname(self::ROOT . '/' . $relativePath));
 		$file->method('getParent')->willReturn($parent);
 		return $file;
@@ -125,6 +136,9 @@ class LibraryServiceTest extends TestCase {
 			'rating no number' => [['status' => 'read', 'rating' => 'x'], 'The rating must be between 1 and 5 stars'],
 			'finished in the future' => [['status' => 'read', 'finishedAt' => time() + 7 * 86400], 'Invalid finish date'],
 			'hidden shelf' => [['shelf' => '.hidden', 'tags' => ['new tag']], 'Invalid shelf name'],
+			'invalid isbn' => [['isbn' => '978-0-316-08068-3', 'tags' => ['new tag']], '"978-0-316-08068-3" is not a valid ISBN'],
+			'invalid language' => [['language' => 'english!', 'status' => 'read'], 'Invalid language'],
+			'publisher too long' => [['publisher' => str_repeat('x', 513)], 'Publisher must not be longer than 512 characters'],
 		];
 	}
 
@@ -208,12 +222,12 @@ class LibraryServiceTest extends TestCase {
 		$library = $this->service->getLibrary($this->user);
 
 		$books = array_column($library['books'], 'shelf', 'fileName');
-		$this->assertSame(['dune.epub' => 'Science Fiction', 'emma.epub' => null], $books);
-		$this->assertSame(['/books/Science Fiction/loose.epub', '/books/root.epub'], array_column($library['looseFiles'], 'path'));
+		$this->assertSame(['emma.epub' => null, 'dune.epub' => 'Science Fiction'], $books, 'sorted by path');
+		$this->assertSame(['/books/root.epub', '/books/Science Fiction/loose.epub'], array_column($library['looseFiles'], 'path'));
 		$this->assertSame([['name' => 'Empty shelf', 'count' => 0], ['name' => 'Science Fiction', 'count' => 1]], $library['shelves']);
 		// not indexed yet, so the folder name is used as title
 		$this->assertSame(2, $library['pending']);
-		$this->assertSame(['Dune', 'Emma'], array_column($library['books'], 'title'));
+		$this->assertSame(['Emma', 'Dune'], array_column($library['books'], 'title'));
 	}
 
 	public function testTheBookIdIsTheFolderId(): void {
@@ -260,7 +274,7 @@ class LibraryServiceTest extends TestCase {
 		$book = new Book();
 		$book->setFolderId($file->getParent()->getId());
 		$book->setFileId($file->getId() + 1000); // the EPUB which was there before
-		$book->setFileMtime($file->getMTime());
+		$book->setSourceVersion('outdated');
 		$this->mapper->method('findAllForUser')->willReturn([$book->getFolderId() => $book]);
 		$this->tags->method('getTagsForFolders')->willReturn([]);
 		$this->tags->method('getAssignableTags')->willReturn([]);
@@ -270,6 +284,110 @@ class LibraryServiceTest extends TestCase {
 		$this->assertSame(1, $library['pending']);
 		$this->assertSame(0, $library['removed']);
 		$this->assertSame($book->getFolderId(), $library['books'][0]['id']);
+	}
+
+	/**
+	 * A metadata.opf file at the given path relative to the library
+	 */
+	private function opf(string $relativePath, string $content = ''): File&MockObject {
+		$file = $this->createMock(File::class);
+		$file->method('getId')->willReturn($this->nextId++);
+		$file->method('getPath')->willReturn(self::ROOT . '/' . $relativePath);
+		$file->method('getName')->willReturn(basename($relativePath));
+		$file->method('getMimetype')->willReturn('application/oebps-package+xml');
+		$file->method('getMTime')->willReturn(1000);
+		$file->method('getContent')->willReturn($content);
+		$file->method('getSize')->willReturn(strlen($content));
+		$parent = $this->folder(dirname(self::ROOT . '/' . $relativePath));
+		$file->method('getParent')->willReturn($parent);
+		return $file;
+	}
+
+	public function testPaperBooksAreFound(): void {
+		$paper = $this->opf('Borrowed/Der Process/metadata.opf');
+		$this->searches[self::ROOT]['metadata.opf'] = [$paper];
+		$this->root->method('searchByMime')->willReturn([]);
+		$this->root->method('getDirectoryListing')->willReturn([$this->folder(self::ROOT . '/Borrowed')]);
+		$this->mapper->method('findAllForUser')->willReturn([]);
+		$this->tags->method('getTagsForFolders')->willReturn([]);
+		$this->tags->method('getAssignableTags')->willReturn([]);
+
+		$library = $this->service->getLibrary($this->user);
+
+		$this->assertCount(1, $library['books']);
+		$book = $library['books'][0];
+		$this->assertSame('paper', $book['format']);
+		$this->assertSame('Borrowed', $book['shelf']);
+		$this->assertSame('Der Process', $book['title']);
+		$this->assertNull($book['fileId']);
+		$this->assertNull($book['fileName']);
+		$this->assertNull($book['size']);
+		$this->assertSame([['name' => 'Borrowed', 'count' => 1]], $library['shelves']);
+	}
+
+	public function testAPaperBookNeedsATitle(): void {
+		$this->root->expects($this->never())->method('newFolder');
+
+		$this->expectException(LibraryException::class);
+		$this->expectExceptionMessage('Please enter a title');
+		$this->service->createPaperBook($this->user, ['title' => '  ', 'publisher' => 'Somebody']);
+	}
+
+	public function testCreatingAPaperBookWritesMetadataOpf(): void {
+		$folder = $this->folder(self::ROOT . '/Der Process');
+		$folder->method('searchByMime')->willReturn([]);
+		$this->root->method('getNonExistingName')->willReturnArgument(0);
+		$this->root->expects($this->once())->method('newFolder')->with('Der Process')->willReturn($folder);
+		$written = null;
+		$opf = null;
+		$folder->expects($this->once())->method('newFile')
+			->with('metadata.opf', $this->isString())
+			->willReturnCallback(function (string $name, string $xml) use (&$written, &$opf) {
+				$written = $xml;
+				$opf = $this->opf('Der Process/metadata.opf', $xml);
+				return $opf;
+			});
+		// not an arrow function, which would capture $opf before it is written
+		$folder->method('getDirectoryListing')->willReturnCallback(function () use (&$opf) {
+			return [$opf];
+		});
+		$this->root->method('getFirstNodeById')->willReturn($folder);
+		$this->mapper->method('findByFolderId')->willReturnCallback(fn () => $this->inserted);
+		$this->tags->method('getTagsForFolders')->willReturn([]);
+
+		$result = $this->service->createPaperBook($this->user, [
+			'title' => 'Der Process',
+			'authors' => ['Franz Kafka'],
+			'isbn' => '978-0-316-08068-2',
+			'language' => 'de',
+		]);
+
+		$this->assertSame('paper', $result['format']);
+		$this->assertSame('Der Process', $result['title']);
+		$this->assertSame('9780316080682', $result['isbn']);
+		$this->assertSame([['name' => 'Franz Kafka', 'sortName' => null]], $result['authors']);
+		$this->assertSame('Der Process', $this->inserted?->getTitle());
+		$this->assertStringContainsString('<dc:title>Der Process</dc:title>', (string)$written);
+		$this->assertStringContainsString('Franz Kafka</dc:creator>', (string)$written);
+		$this->assertStringContainsString('>9780316080682</dc:identifier>', (string)$written);
+	}
+
+	public function testEditingAnEbookOnlyWritesTheChangedFields(): void {
+		$book = $this->existingBook();
+		$folder = $this->root->getFirstNodeById($book->getFolderId());
+		$written = null;
+		$folder->expects($this->once())->method('newFile')
+			->willReturnCallback(function (string $name, string $xml) use (&$written) {
+				$this->assertSame('metadata.opf', $name);
+				$written = $xml;
+				return $this->opf('Shelf/Book/metadata.opf', $xml);
+			});
+
+		$this->service->updateBook($this->user, $book->getFolderId(), ['title' => 'Better title']);
+
+		$this->assertStringContainsString('<dc:title>Better title</dc:title>', (string)$written);
+		$this->assertStringNotContainsString('dc:creator', (string)$written);
+		$this->assertStringNotContainsString('dc:language', (string)$written);
 	}
 
 	public function testHomeFolderCanNotBeTheLibrary(): void {

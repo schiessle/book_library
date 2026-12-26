@@ -15,7 +15,8 @@ use DOMXPath;
 use ZipArchive;
 
 /**
- * Extracts metadata and the cover image from an EPUB file (EPUB 2 and 3).
+ * Extracts metadata and the cover image from an EPUB file (EPUB 2 and 3), and
+ * the metadata from a standalone OPF package document like metadata.opf.
  */
 class EpubParser {
 	private const MAX_COVER_SIZE = 15 * 1024 * 1024;
@@ -23,9 +24,9 @@ class EpubParser {
 
 	/**
 	 * @param string $path local path of the epub file
-	 * @return EpubMetadata|null null if the file is not a readable epub
+	 * @return BookMetadata|null null if the file is not a readable epub
 	 */
-	public function parse(string $path): ?EpubMetadata {
+	public function parse(string $path): ?BookMetadata {
 		$zip = new ZipArchive();
 		if ($zip->open($path, ZipArchive::RDONLY) !== true) {
 			return null;
@@ -46,20 +47,7 @@ class EpubParser {
 				return null;
 			}
 			$xpath = new DOMXPath($dom);
-
-			$meta = new EpubMetadata();
-			$meta->title = $this->firstValue($xpath, 'title');
-			$meta->authors = $this->authors($xpath);
-			$meta->language = $this->firstValue($xpath, 'language');
-			$meta->publisher = $this->firstValue($xpath, 'publisher');
-			$meta->published = $this->firstValue($xpath, 'date');
-			$description = $this->firstValue($xpath, 'description');
-			if ($description !== null) {
-				// descriptions often contain HTML markup
-				$description = trim(html_entity_decode(strip_tags($description), ENT_QUOTES | ENT_HTML5));
-			}
-			$meta->description = $description !== '' ? $description : null;
-			$meta->subjects = $this->allValues($xpath, 'subject');
+			$meta = $this->readMetadata($xpath);
 
 			$coverHref = $this->findCoverHref($xpath);
 			if ($coverHref !== null) {
@@ -71,6 +59,52 @@ class EpubParser {
 		} finally {
 			$zip->close();
 		}
+	}
+
+	/**
+	 * Read the metadata of an OPF package document, e.g. a metadata.opf file
+	 * next to a book. The cover is not read.
+	 *
+	 * @return BookMetadata|null null if it is no readable XML
+	 */
+	public function parseOpf(string $xml): ?BookMetadata {
+		if (strlen($xml) > self::MAX_OPF_SIZE) {
+			return null;
+		}
+		$dom = $this->loadXml($xml);
+		return $dom === null ? null : $this->readMetadata(new DOMXPath($dom));
+	}
+
+	private function readMetadata(DOMXPath $xpath): BookMetadata {
+		$meta = new BookMetadata();
+		$meta->title = $this->firstValue($xpath, 'title');
+		$meta->authors = $this->authors($xpath);
+		$meta->isbn = $this->isbn($xpath);
+		$meta->language = $this->firstValue($xpath, 'language');
+		$meta->publisher = $this->firstValue($xpath, 'publisher');
+		$meta->published = $this->firstValue($xpath, 'date');
+		$description = $this->firstValue($xpath, 'description');
+		if ($description !== null) {
+			// descriptions often contain HTML markup
+			$description = trim(html_entity_decode(strip_tags($description), ENT_QUOTES | ENT_HTML5));
+		}
+		$meta->description = $description !== '' ? $description : null;
+		$meta->subjects = $this->allValues($xpath, 'subject');
+		return $meta;
+	}
+
+	/**
+	 * The first identifier which is a valid ISBN, either marked as ISBN
+	 * (opf:scheme="ISBN", "urn:isbn:...") or just looking like one
+	 */
+	private function isbn(DOMXPath $xpath): ?string {
+		foreach ($this->metadataNodes($xpath, 'identifier') as $node) {
+			$isbn = Isbn::normalize($node->textContent);
+			if ($isbn !== null) {
+				return $isbn;
+			}
+		}
+		return null;
 	}
 
 	private function findOpfPath(ZipArchive $zip): ?string {

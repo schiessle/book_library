@@ -203,7 +203,71 @@ export async function uploadBooks(files, shelf = null) {
 }
 
 /**
- * Change title, authors, shelf or tags of a book
+ * Add a paper book, and its cover if one was chosen
+ *
+ * @param {object} fields title, authors, isbn, language, publisher, published, description and shelf
+ * @param {File|null} cover the cover image
+ * @return {Promise<object>} the new book
+ */
+export async function createPaperBook(fields, cover = null) {
+	let book
+	try {
+		book = await api.createPaperBook(fields)
+	} catch (error) {
+		showError(api.errorMessage(error, t('Could not add the book')))
+		throw error
+	}
+	replaceBook(book)
+	if (cover) {
+		book = await setCover(book, cover).catch(() => book)
+	}
+	showSuccess(t('Added "{title}"', { title: book.title }))
+	// the shelves might have changed; not awaited, as it can take a while
+	loadLibrary()
+	return book
+}
+
+/**
+ * Add the EPUB file to a paper book
+ *
+ * @param {object} book the book
+ * @param {File} file the epub file
+ */
+export async function addEpub(book, file) {
+	const upload = reactive({ name: file.name, progress: 0, file })
+	state.uploads.push(upload)
+	try {
+		replaceBook(await api.addEpub(book.id, file, (event) => {
+			upload.progress = event.total ? Math.round(event.loaded / event.total * 100) : 0
+		}))
+		showSuccess(t('Added the EPUB file to "{title}"', { title: book.title }))
+	} catch (error) {
+		showError(api.errorMessage(error, t('Could not add {name}', { name: file.name })))
+	} finally {
+		state.uploads.splice(state.uploads.indexOf(upload), 1)
+	}
+}
+
+/**
+ * Set the cover image of a book
+ *
+ * @param {object} book the book
+ * @param {File} file JPEG, PNG or WebP image
+ * @return {Promise<object>} the changed book
+ */
+export async function setCover(book, file) {
+	try {
+		const changed = await api.setCover(book.id, file)
+		replaceBook(changed)
+		return changed
+	} catch (error) {
+		showError(api.errorMessage(error, t('Could not change the cover')))
+		throw error
+	}
+}
+
+/**
+ * Change the details, shelf or tags of a book
  *
  * @param {number} id the book id
  * @param {object} changes the changed fields

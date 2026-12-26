@@ -16,11 +16,17 @@
 			<AuthorLinks :authors="book.authors" :placeholder="t('Unknown author')" />
 		</template>
 		<template #secondary-actions>
-			<NcActionButton closeAfterClick @click="startEditing">
+			<NcActionButton closeAfterClick @click="editing = true">
 				<template #icon>
 					<PencilOutlineIcon :size="20" />
 				</template>
 				{{ t('Edit details') }}
+			</NcActionButton>
+			<NcActionButton v-if="isPaper" closeAfterClick @click="$refs.epubInput.click()">
+				<template #icon>
+					<BookArrowUpOutlineIcon :size="20" />
+				</template>
+				{{ t('Add EPUB file') }}
 			</NcActionButton>
 			<NcActionLink :href="filesUrl">
 				<template #icon>
@@ -28,7 +34,7 @@
 				</template>
 				{{ t('Show in Files') }}
 			</NcActionLink>
-			<NcActionLink :href="download" :download="book.fileName">
+			<NcActionLink v-if="!isPaper" :href="download" :download="book.fileName">
 				<template #icon>
 					<DownloadIcon :size="20" />
 				</template>
@@ -48,37 +54,6 @@
 			</template>
 
 			<div class="book-details">
-				<section v-if="editing" class="book-details__edit" :aria-label="t('Edit details')">
-					<NcTextField
-						ref="titleField"
-						v-model="title"
-						:label="t('Title')"
-						:showTrailingButton="title !== book.title"
-						trailingButtonIcon="arrowEnd"
-						:trailingButtonLabel="t('Save title')"
-						@trailingButtonClick="saveField('title')"
-						@keydown.enter="saveField('title')" />
-
-					<NcSelect
-						:modelValue="authorNames"
-						:options="authorOptions"
-						:inputLabel="t('Authors')"
-						:placeholder="t('Add authors')"
-						:multiple="true"
-						:taggable="true"
-						:pushTags="true"
-						keepOpen
-						:loading="saving === 'authors'"
-						@update:modelValue="onAuthorsChange" />
-
-					<NcButton class="book-details__edit-done" variant="primary" @click="stopEditing">
-						<template #icon>
-							<CheckIcon :size="20" />
-						</template>
-						{{ t('Done') }}
-					</NcButton>
-				</section>
-
 				<NcRadioGroup
 					:modelValue="book.status"
 					:label="t('Reading status: {status}', { status: currentStatus.label })"
@@ -222,12 +197,19 @@
 			:name="t('Delete book')"
 			:message="t('The folder &quot;{folder}&quot; including the book, its notes and all other files in it will be moved to the trash bin.', { folder: book.folderName })"
 			:buttons="deleteButtons" />
+
+		<BookDetailsDialog v-if="editing" :book="book" @close="editing = false" />
+		<input
+			ref="epubInput"
+			type="file"
+			class="hidden-visually"
+			accept=".epub,application/epub+zip"
+			@change="onEpubPicked">
 	</NcAppSidebar>
 </template>
 
 <script>
 import { formatFileSize } from '@nextcloud/files'
-import { getLanguage } from '@nextcloud/l10n'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionLink from '@nextcloud/vue/components/NcActionLink'
 import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
@@ -238,10 +220,9 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
 import NcRadioGroupButton from '@nextcloud/vue/components/NcRadioGroupButton'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
-import NcTextField from '@nextcloud/vue/components/NcTextField'
+import BookArrowUpOutlineIcon from 'vue-material-design-icons/BookArrowUpOutline.vue'
 import BookmarkIcon from 'vue-material-design-icons/Bookmark.vue'
 import BookmarkOutlineIcon from 'vue-material-design-icons/BookmarkOutline.vue'
-import CheckIcon from 'vue-material-design-icons/Check.vue'
 import ChevronDownIcon from 'vue-material-design-icons/ChevronDown.vue'
 import ChevronRightIcon from 'vue-material-design-icons/ChevronRight.vue'
 import CloseIcon from 'vue-material-design-icons/Close.vue'
@@ -253,14 +234,16 @@ import NoteTextOutlineIcon from 'vue-material-design-icons/NoteTextOutline.vue'
 import PencilOutlineIcon from 'vue-material-design-icons/PencilOutline.vue'
 import AuthorLinks from './AuthorLinks.vue'
 import BookCover from './BookCover.vue'
+import BookDetailsDialog from './BookDetailsDialog.vue'
 import BookGrid from './BookGrid.vue'
 import BookNotes from './BookNotes.vue'
 import StarRating from './StarRating.vue'
 import { authorKey } from '../authors.js'
 import { t } from '../l10n.js'
+import { languageName } from '../languages.js'
 import { downloadUrl, filesAppUrl } from '../services/api.js'
 import { STATUS_READ, STATUS_UNREAD, STATUSES, statusInfo } from '../status.js'
-import { authors, authorsByKey, deleteBook, state, updateBook, updateReading, upNextBooks } from '../store.js'
+import { addEpub, authorsByKey, deleteBook, state, updateBook, updateReading, upNextBooks } from '../store.js'
 
 const NO_SHELF = ''
 const MORE_LIMIT = 10
@@ -277,30 +260,18 @@ function loadFileDetailsOpen() {
 	}
 }
 
-/**
- * Language name in the user's language without the region, e.g. "de-DE" → "German"; the code if unknown
- *
- * @param {string} code language code, e.g. "de-DE"
- */
-function languageName(code) {
-	try {
-		return new Intl.DisplayNames([getLanguage()], { type: 'language' }).of(code.split(/[-_]/)[0]) ?? code
-	} catch {
-		return code
-	}
-}
-
 export default {
 	name: 'BookSidebar',
 
 	components: {
+		BookArrowUpOutlineIcon,
 		BookCover,
+		BookDetailsDialog,
 		AuthorLinks,
 		BookGrid,
 		BookNotes,
 		BookmarkIcon,
 		BookmarkOutlineIcon,
-		CheckIcon,
 		CloseIcon,
 		ChevronDownIcon,
 		ChevronRightIcon,
@@ -318,7 +289,6 @@ export default {
 		NcAppSidebarTab,
 		NcDialog,
 		NcSelect,
-		NcTextField,
 		NoteTextOutlineIcon,
 		PencilOutlineIcon,
 		StarRating,
@@ -336,7 +306,6 @@ export default {
 	data() {
 		return {
 			activeTab: 'details',
-			title: this.book.title,
 			saving: null,
 			confirmDelete: false,
 			editing: false,
@@ -353,6 +322,10 @@ export default {
 
 		isUnread() {
 			return this.book.status === STATUS_UNREAD
+		},
+
+		isPaper() {
+			return this.book.format === 'paper'
 		},
 
 		download() {
@@ -387,14 +360,6 @@ export default {
 			return this.book.finishedAt ? new Date(this.book.finishedAt * 1000) : null
 		},
 
-		authorNames() {
-			return this.book.authors.map((author) => author.name)
-		},
-
-		authorOptions() {
-			return authors.value.map((author) => author.name)
-		},
-
 		upNextPosition() {
 			return upNextBooks.value.findIndex((book) => book.id === this.book.id) + 1
 		},
@@ -420,21 +385,23 @@ export default {
 			return state.availableTags.map((tag) => tag.name)
 		},
 
-		/** publisher, year and language as one compact line */
+		/** publisher, year, language and ISBN as one compact line */
 		publication() {
 			const published = this.book.published?.substring(0, 10)
 			return [
 				{ label: t('Publisher'), value: this.book.publisher, title: t('Publisher') },
 				{ label: t('Published'), value: published?.substring(0, 4), title: t('Published: {date}', { date: published }) },
 				{ label: t('Language'), value: this.book.language && languageName(this.book.language), title: t('Language') },
+				{ label: t('ISBN'), value: this.book.isbn && `ISBN ${this.book.isbn}`, title: t('ISBN') },
 			].filter((item) => item.value)
 		},
 
 		fileInfo() {
 			return [
+				{ label: t('Format'), value: this.isPaper ? t('Paper book') : t('Ebook (EPUB)') },
 				{ label: t('Added'), value: new Date(this.book.addedAt * 1000).toLocaleDateString() },
 				{ label: t('File'), value: this.book.fileName },
-				{ label: t('Size'), value: formatFileSize(this.book.size) },
+				{ label: t('Size'), value: this.book.size === null ? null : formatFileSize(this.book.size) },
 				{ label: t('Folder'), value: this.book.path },
 			].filter((item) => item.value)
 		},
@@ -453,24 +420,9 @@ export default {
 			this.editing = false
 		},
 
-		'book.title': function(title) {
-			this.title = title
-		},
 	},
 
 	methods: {
-		startEditing() {
-			this.activeTab = 'details'
-			this.title = this.book.title
-			this.editing = true
-			this.$nextTick(() => this.$refs.titleField?.focus())
-		},
-
-		stopEditing() {
-			this.saveField('title')
-			this.editing = false
-		},
-
 		toggleFileDetails() {
 			this.showFileDetails = !this.showFileDetails
 			try {
@@ -522,25 +474,16 @@ export default {
 			updateReading(this.book, { upNext: !this.inUpNext })
 		},
 
-		onAuthorsChange(names) {
-			this.save('authors', { authors: names.map((name) => name.trim()).filter(Boolean) })
-		},
-
 		onTagsChange(names) {
 			this.save('tags', { tags: names.map((name) => name.trim()).filter(Boolean) })
 		},
 
-		saveField(field) {
-			const value = this[field].trim()
-			const current = this.book[field] ?? ''
-			if (value === current) {
-				return
+		onEpubPicked(event) {
+			const file = event.target.files[0]
+			event.target.value = ''
+			if (file) {
+				addEpub(this.book, file)
 			}
-			if (field === 'title' && value === '') {
-				this.title = this.book.title
-				return
-			}
-			this.save(field, { [field]: value })
 		},
 	},
 }
@@ -552,19 +495,6 @@ export default {
 	flex-direction: column;
 	gap: calc(2 * var(--default-grid-baseline));
 	padding: var(--default-grid-baseline) 0;
-}
-
-.book-details__edit {
-	display: flex;
-	flex-direction: column;
-	gap: calc(2 * var(--default-grid-baseline));
-	padding: calc(2 * var(--default-grid-baseline));
-	border-radius: var(--border-radius-large);
-	background-color: var(--color-background-hover);
-}
-
-.book-details__edit-done {
-	align-self: flex-end;
 }
 
 .book-details__rating {

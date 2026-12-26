@@ -25,6 +25,8 @@ use OCP\DB\Types;
  * @method void setAuthor(?string $author)
  * @method string|null getAuthors()
  * @method void setAuthors(?string $authors)
+ * @method string|null getIsbn()
+ * @method void setIsbn(?string $isbn)
  * @method string|null getLanguage()
  * @method void setLanguage(?string $language)
  * @method string|null getPublisher()
@@ -35,8 +37,8 @@ use OCP\DB\Types;
  * @method void setDescription(?string $description)
  * @method bool getHasCover()
  * @method void setHasCover(bool $hasCover)
- * @method int getFileMtime()
- * @method void setFileMtime(int $fileMtime)
+ * @method string getSourceVersion()
+ * @method void setSourceVersion(string $sourceVersion)
  * @method string getStatus()
  * @method void setStatus(string $status)
  * @method int|null getFinishedAt()
@@ -58,6 +60,10 @@ class Book extends Entity {
 	public const RATING_MAX = 5;
 	public const TITLE_MAX_LENGTH = 512;
 	public const AUTHOR_MAX_LENGTH = 255;
+	public const LANGUAGE_MAX_LENGTH = 32;
+	public const PUBLISHER_MAX_LENGTH = 512;
+	public const PUBLISHED_MAX_LENGTH = 64;
+	public const DESCRIPTION_MAX_LENGTH = 20000;
 
 	protected $userId;
 	/** file id of the book's folder, identifies the book */
@@ -68,12 +74,14 @@ class Book extends Entity {
 	protected $author;
 	/** JSON list of {name, sortName} */
 	protected $authors;
+	protected $isbn;
 	protected $language;
 	protected $publisher;
 	protected $published;
 	protected $description;
 	protected $hasCover = false;
-	protected $fileMtime = 0;
+	/** fingerprint of the files the metadata was read from, see BookEntry */
+	protected $sourceVersion = '';
 	protected $addedAt = 0;
 	/** one of the STATUS_* constants */
 	protected $status = self::STATUS_UNREAD;
@@ -87,7 +95,6 @@ class Book extends Entity {
 		$this->addType('folderId', Types::BIGINT);
 		$this->addType('fileId', Types::BIGINT);
 		$this->addType('hasCover', Types::BOOLEAN);
-		$this->addType('fileMtime', Types::BIGINT);
 		$this->addType('addedAt', Types::BIGINT);
 		$this->addType('finishedAt', Types::BIGINT);
 		$this->addType('upNext', Types::INTEGER);

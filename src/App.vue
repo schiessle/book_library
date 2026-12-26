@@ -4,7 +4,7 @@
 -->
 <template>
 	<NcContent appName="book_library">
-		<LibraryNavigation @upload="openUploadPicker" />
+		<LibraryNavigation @upload="openUploadPicker" @addPaperBook="openAddPaperBook" />
 
 		<NcAppContent :pageHeading="t('Books')">
 			<div
@@ -49,6 +49,12 @@
 			:book="selectedBook"
 			@close="closeSidebar" />
 
+		<BookDetailsDialog
+			v-if="addingPaperBook"
+			:shelf="uploadShelf"
+			@created="openBook"
+			@close="addingPaperBook = false" />
+
 		<RateBookDialog
 			v-if="ratingBook"
 			:key="ratingBook.id"
@@ -73,6 +79,7 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import FolderMoveOutlineIcon from 'vue-material-design-icons/FolderMoveOutline.vue'
 import TrayArrowDownIcon from 'vue-material-design-icons/TrayArrowDown.vue'
+import BookDetailsDialog from './components/BookDetailsDialog.vue'
 import BookSidebar from './components/BookSidebar.vue'
 import LibraryNavigation from './components/LibraryNavigation.vue'
 import RateBookDialog from './components/RateBookDialog.vue'
@@ -84,6 +91,7 @@ export default {
 	name: 'App',
 
 	components: {
+		BookDetailsDialog,
 		BookSidebar,
 		LibraryNavigation,
 		FolderMoveOutlineIcon,
@@ -99,6 +107,7 @@ export default {
 	provide() {
 		return {
 			openUploadPicker: this.openUploadPicker,
+			openAddPaperBook: this.openAddPaperBook,
 		}
 	},
 
@@ -106,6 +115,7 @@ export default {
 		return {
 			dragging: false,
 			organizing: false,
+			addingPaperBook: false,
 		}
 	},
 
@@ -149,6 +159,14 @@ export default {
 
 		openUploadPicker() {
 			this.$refs.fileInput.click()
+		},
+
+		openAddPaperBook() {
+			this.addingPaperBook = true
+		},
+
+		openBook(book) {
+			this.$router.push({ query: { ...this.$route.query, book: book.id } })
 		},
 
 		onFilesPicked(event) {

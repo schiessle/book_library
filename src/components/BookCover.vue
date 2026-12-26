@@ -41,6 +41,12 @@ export default {
 			type: Object,
 			required: true,
 		},
+
+		/** image to show instead of the stored cover, e.g. a preview of a new one */
+		src: {
+			type: String,
+			default: null,
+		},
 	},
 
 	data() {
@@ -51,11 +57,11 @@ export default {
 
 	computed: {
 		showImage() {
-			return this.book.hasCover && !this.failed
+			return this.src !== null || (this.book.hasCover && !this.failed)
 		},
 
 		url() {
-			return coverUrl(this.book)
+			return this.src ?? coverUrl(this.book)
 		},
 
 		placeholderStyle() {

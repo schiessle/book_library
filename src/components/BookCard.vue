@@ -10,6 +10,10 @@
 			:title="book.author ? `${book.title} – ${book.author}` : book.title">
 			<span class="book-card__cover">
 				<BookCover :book="book" />
+				<span v-if="isPaper" class="book-card__format" :title="t('Paper book')">
+					<BookVariantIcon :size="16" />
+					<span class="hidden-visually">{{ t('Paper book') }}</span>
+				</span>
 				<span
 					v-if="!isUnread"
 					class="book-card__status"
@@ -54,6 +58,7 @@
 import NcButton from '@nextcloud/vue/components/NcButton'
 import BookmarkIcon from 'vue-material-design-icons/Bookmark.vue'
 import BookmarkOutlineIcon from 'vue-material-design-icons/BookmarkOutline.vue'
+import BookVariantIcon from 'vue-material-design-icons/BookVariant.vue'
 import StarIcon from 'vue-material-design-icons/Star.vue'
 import StarOutlineIcon from 'vue-material-design-icons/StarOutline.vue'
 import AuthorLinks from './AuthorLinks.vue'
@@ -70,6 +75,7 @@ export default {
 		BookCover,
 		BookmarkIcon,
 		BookmarkOutlineIcon,
+		BookVariantIcon,
 		NcButton,
 		StarIcon,
 		StarOutlineIcon,
@@ -85,6 +91,10 @@ export default {
 	computed: {
 		isUnread() {
 			return this.book.status === STATUS_UNREAD
+		},
+
+		isPaper() {
+			return this.book.format === 'paper'
 		},
 
 		active() {
@@ -165,6 +175,22 @@ export default {
 	position: absolute;
 	inset-inline-start: var(--default-grid-baseline);
 	bottom: calc(2 * var(--default-grid-baseline));
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+	background-color: var(--color-main-background);
+	color: var(--color-main-text);
+	box-shadow: 0 0 4px var(--color-box-shadow);
+}
+
+/* paper books are marked on the top left corner of the cover */
+.book-card__format {
+	position: absolute;
+	top: calc(2 * var(--default-grid-baseline));
+	inset-inline-start: calc(2 * var(--default-grid-baseline));
 	display: flex;
 	align-items: center;
 	justify-content: center;

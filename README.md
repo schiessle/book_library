@@ -4,9 +4,9 @@
 -->
 # Book library
 
-Your EPUB books, organized right inside Nextcloud.
+Your ebooks and paper books, organized right inside Nextcloud.
 
-Book library turns a folder in your Nextcloud into a book shelf: it shows your books with their covers, lets you sort them onto shelves, tag them, keep notes and track what you are reading. Your books stay ordinary files in your Nextcloud, so they sync to your devices, can be shared like any other file and are still there if you ever stop using the app.
+Book library turns a folder in your Nextcloud into a book shelf: it shows your books with their covers, lets you sort them onto shelves, tag them, keep notes and track what you are reading. It handles EPUB files as well as the paper books you own or borrow. Your books stay ordinary files in your Nextcloud, so they sync to your devices, can be shared like any other file and are still there if you ever stop using the app.
 
 ![The library overview with the books you are reading, your "Up next" list and the recently added books](screenshots/1-library.png)
 
@@ -14,7 +14,8 @@ Book library turns a folder in your Nextcloud into a book shelf: it shows your b
 
 - **Library overview**: the books you are reading, your "Up next" list, the books you added recently and all your shelves at a glance
 - **Shelves**: sort your books onto shelves like "Classics" or "Science Fiction". Each shelf is a folder in your library
-- **Metadata from the book**: title, authors, language, publisher, year, description and cover are read from the EPUB file (EPUB 2 and EPUB 3)
+- **Paper books**: add the books you read on paper, with title, authors, ISBN, publisher, year, language, description and a cover photo. If you get the ebook later, add the EPUB file to the book and keep its status, rating and notes
+- **Metadata from the book**: title, authors, ISBN, language, publisher, year, description and cover are read from the EPUB file (EPUB 2 and EPUB 3). You can correct them; your changes are saved next to the book and win over the EPUB file
 - **Tags**: tag your books with the regular Nextcloud tags, so they show up in the Files app as well
 - **Authors**: an A–Z index of all authors, sorted by last name, and a page for each author
 - **Reading status**: mark books as unread, reading, read or didn't finish. Read books remember when you finished them
@@ -36,14 +37,18 @@ Your files are the source of truth. Everything lives in your library folder, `/b
 ```
 books/
 ├── Classics/                         ← a shelf
-│   └── Pride and Prejudice/          ← a book folder
-│       ├── pride-and-prejudice.epub
-│       └── README.md                 ← your notes
+│   ├── Pride and Prejudice/          ← a book folder
+│   │   ├── pride-and-prejudice.epub
+│   │   └── README.md                 ← your notes
+│   └── Der Process/                  ← a paper book
+│       ├── metadata.opf              ← title, authors, ISBN, ...
+│       └── cover.jpg
 └── Alice's Adventures in Wonderland/ ← a book that is not on a shelf
     └── alice.epub
 ```
 
-- A **shelf** is a folder directly inside the library folder. A **book** is a folder with an EPUB file in it, so you can keep other files, like quotes or a reading guide, next to the book.
+- A **shelf** is a folder directly inside the library folder. A **book** is a folder with an EPUB file or a `metadata.opf` file in it, so you can keep other files, like quotes or a reading guide, next to the book. A book without EPUB file is a paper book.
+- `metadata.opf` is the metadata format of EPUB, the same file Calibre writes next to the books in its library. For ebooks it holds the details you changed. If it exists already, for example from Calibre, the app only changes the fields it shows and keeps everything else. A `cover.jpg`, `cover.png` or `cover.webp` in the book folder replaces the cover of the EPUB file.
 - You can add books in the app, or put EPUB files into the library with the Files app or the desktop client. When the app finds EPUB files which are not in a book folder yet, it shows them and moves them into a folder of their own when you ask it to.
 - Folders and files starting with a dot are ignored.
 - The metadata of the books is cached in the database. Your reading status, the "Up next" list and your ratings are only stored in the database.
@@ -108,7 +113,8 @@ The app's frontend talks to an OCS API below `/ocs/v2.php/apps/book_library/api/
 ### Code layout
 
 - `lib/Service/LibraryService.php`: scanning the library folder, indexing, books, shelves and notes
-- `lib/Service/EpubParser.php`: metadata and cover extraction from EPUB 2 and EPUB 3 files
+- `lib/Service/EpubParser.php`: metadata and cover extraction from EPUB 2 and EPUB 3 files and `metadata.opf` files
+- `lib/Service/OpfWriter.php`: writes the edited metadata to `metadata.opf`, keeping what the app doesn't manage
 - `lib/Service/CoverService.php`: scaled down covers in the app data folder
 - `lib/Service/TagService.php`: wrapper around the system tags API
 - `lib/Controller/ApiController.php`: the OCS API

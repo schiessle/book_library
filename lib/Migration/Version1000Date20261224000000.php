@@ -37,19 +37,21 @@ class Version1000Date20261224000000 extends SimpleMigrationStep {
 		$table->addColumn('user_id', Types::STRING, ['notnull' => true, 'length' => 64]);
 		// file id of the book's folder
 		$table->addColumn('folder_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
-		// file id of the EPUB in the folder, null if there is none
+		// file id of the EPUB in the folder, null for paper books
 		$table->addColumn('file_id', Types::BIGINT, ['notnull' => false, 'unsigned' => true]);
 		$table->addColumn('title', Types::STRING, ['notnull' => false, 'length' => 512]);
 		// display string, e.g. "Terry Pratchett, Neil Gaiman"
 		$table->addColumn('author', Types::STRING, ['notnull' => false, 'length' => 512]);
 		// JSON list of {name, sortName}
 		$table->addColumn('authors', Types::TEXT, ['notnull' => false]);
+		$table->addColumn('isbn', Types::STRING, ['notnull' => false, 'length' => 13]);
 		$table->addColumn('language', Types::STRING, ['notnull' => false, 'length' => 32]);
 		$table->addColumn('publisher', Types::STRING, ['notnull' => false, 'length' => 512]);
 		$table->addColumn('published', Types::STRING, ['notnull' => false, 'length' => 64]);
 		$table->addColumn('description', Types::TEXT, ['notnull' => false]);
 		$table->addColumn('has_cover', Types::BOOLEAN, ['notnull' => false, 'default' => false]);
-		$table->addColumn('file_mtime', Types::BIGINT, ['notnull' => true, 'default' => 0]);
+		// fingerprint of the files the metadata was read from
+		$table->addColumn('source_version', Types::STRING, ['notnull' => true, 'length' => 32, 'default' => '']);
 		$table->addColumn('added_at', Types::BIGINT, ['notnull' => true, 'default' => 0]);
 		$table->addColumn('status', Types::STRING, ['notnull' => true, 'length' => 16, 'default' => 'unread']);
 		$table->addColumn('finished_at', Types::BIGINT, ['notnull' => false]);

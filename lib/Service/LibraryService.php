@@ -21,6 +21,7 @@ use OCP\Files\Folder;
 use OCP\Files\IFilenameValidator;
 use OCP\Files\InvalidPathException;
 use OCP\Files\IRootFolder;
+use OCP\Files\Node;
 use OCP\Files\NotFoundException;
 use OCP\IL10N;
 use OCP\ITempManager;
@@ -34,9 +35,14 @@ use Psr\Log\LoggerInterface;
  *   <library>/<book>/<book>.epub          (book without shelf)
  *
  * Every book has its own folder, so additional files (notes, quotes, ...)
- * can be kept next to the epub. The file id of the folder is used as book
- * id, as it stays the same when the folder is renamed or moved to another
- * shelf, and when the EPUB in it is replaced.
+ * can be kept next to it. A paper book is a book folder with a metadata.opf
+ * instead of an EPUB. Ebooks can have a metadata.opf as well, it holds the
+ * metadata the user edited and wins over the EPUB's. A cover image
+ * (cover.jpg, cover.png, ...) wins over the EPUB's cover.
+ *
+ * The file id of the folder is used as book id, as it stays the same when
+ * the folder is renamed or moved to another shelf, and when the files in it
+ * are replaced.
  *
  * @psalm-import-type BookLibraryBook from ResponseDefinitions
  * @psalm-import-type BookLibraryLibrary from ResponseDefinitions
@@ -44,7 +50,12 @@ use Psr\Log\LoggerInterface;
 class LibraryService {
 	public const DEFAULT_PATH = '/books';
 	public const NOTES_FILE = 'README.md';
+	public const OPF_FILE = 'metadata.opf';
+	public const COVER_FILES = ['cover.jpg', 'cover.jpeg', 'cover.png', 'cover.webp'];
+	private const COVER_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
 	private const EPUB_MIME = 'application/epub+zip';
+	private const MAX_OPF_SIZE = 5 * 1024 * 1024;
+	private const MAX_COVER_SIZE = 15 * 1024 * 1024;
 	/** maximum number of books parsed in a single request */
 	private const PARSE_BUDGET = 25;
 
@@ -53,6 +64,7 @@ class LibraryService {
 		private IUserConfig $userConfig,
 		private BookMapper $mapper,
 		private EpubParser $parser,
+		private OpfWriter $opfWriter,
 		private CoverService $covers,
 		private TagService $tags,
 		private IFilenameValidator $filenameValidator,
@@ -124,10 +136,10 @@ class LibraryService {
 		$books = [];
 		$pending = 0;
 		foreach ($scan['entries'] as $entry) {
-			$folderId = $entry['folder']->getId();
-			$book = $indexed[$folderId] ?? null;
-			unset($indexed[$folderId]);
-			if ($this->needsIndexing($entry['file'], $book)) {
+			$id = $entry->folder->getId();
+			$book = $indexed[$id] ?? null;
+			unset($indexed[$id]);
+			if ($this->needsIndexing($entry, $book)) {
 				$pending++;
 			}
 			$books[] = ['entry' => $entry, 'book' => $book];
@@ -137,7 +149,7 @@ class LibraryService {
 	}
 
 	/**
-	 * Extract the metadata of new and changed books, at most PARSE_BUDGET per
+	 * Read the metadata of new and changed books, at most PARSE_BUDGET per
 	 * call, and remove books which disappeared from the library from the
 	 * index. The frontend calls this until nothing is pending any more.
 	 * @return BookLibraryLibrary
@@ -150,12 +162,12 @@ class LibraryService {
 		$indexed = $this->mapper->findAllForUser($user->getUID());
 		$budget = self::PARSE_BUDGET;
 		foreach ($this->scan($root)['entries'] as $entry) {
-			$folderId = $entry['folder']->getId();
-			$book = $indexed[$folderId] ?? null;
-			unset($indexed[$folderId]);
-			if ($budget > 0 && $this->needsIndexing($entry['file'], $book)) {
+			$id = $entry->folder->getId();
+			$book = $indexed[$id] ?? null;
+			unset($indexed[$id]);
+			if ($budget > 0 && $this->needsIndexing($entry, $book)) {
 				$budget--;
-				$this->index($user, $entry['folder'], $entry['file'], $book);
+				$this->index($user, $entry, $book);
 			}
 		}
 
@@ -182,30 +194,25 @@ class LibraryService {
 		return $this->getLibrary($user);
 	}
 
-	/**
-	 * New books, changed EPUBs and EPUBs which were replaced by another file
-	 */
-	private function needsIndexing(File $file, ?Book $book): bool {
-		return $book === null
-			|| $book->getFileId() !== $file->getId()
-			|| $book->getFileMtime() !== $file->getMTime();
+	private function needsIndexing(BookEntry $entry, ?Book $book): bool {
+		return $book === null || $book->getSourceVersion() !== $entry->sourceVersion();
 	}
 
 	/**
-	 * @param list<array{entry: array{file: File, folder: Folder, shelf: ?string}, book: ?Book}> $books
+	 * @param list<array{entry: BookEntry, book: ?Book}> $books
 	 * @param string[] $shelves
 	 * @param list<array{file: File, shelf: ?string}> $loose
 	 * @return BookLibraryLibrary
 	 */
 	private function libraryResponse(IUser $user, array $books, array $shelves, array $loose, int $pending, int $removed): array {
-		$folderIds = array_map(fn ($b) => $b['entry']['folder']->getId(), $books);
+		$folderIds = array_map(fn ($b) => $b['entry']->folder->getId(), $books);
 		$tagsByFolder = $this->tags->getTagsForFolders($user, $folderIds);
 
 		$result = [];
 		$shelfCounts = array_fill_keys($shelves, 0);
 		$usedTags = [];
 		foreach ($books as $b) {
-			$serialized = $this->serialize($b['entry'], $b['book'], $tagsByFolder[$b['entry']['folder']->getId()] ?? []);
+			$serialized = $this->serialize($b['entry'], $b['book'], $tagsByFolder[$b['entry']->folder->getId()] ?? []);
 			$result[] = $serialized;
 			if ($serialized['shelf'] !== null) {
 				$shelfCounts[$serialized['shelf']] = ($shelfCounts[$serialized['shelf']] ?? 0) + 1;
@@ -247,31 +254,126 @@ class LibraryService {
 	 */
 	public function importBook(IUser $user, string $tmpPath, string $fileName, ?string $shelf): array {
 		$fileName = basename($fileName);
-		if (!str_ends_with(strtolower($fileName), '.epub')) {
-			throw new LibraryException($this->l10n->t('Only EPUB files are supported'));
-		}
-		$meta = $this->parser->parse($tmpPath);
-		if ($meta === null) {
-			throw new LibraryException($this->l10n->t('"%s" is not a valid EPUB file', [$fileName]));
-		}
+		$meta = $this->parseUploadedEpub($tmpPath, $fileName);
 
 		$root = $this->getLibraryFolder($user);
 		$parent = $shelf !== null && $shelf !== '' ? $this->getShelfFolder($root, $shelf, true) : $root;
 		$title = $meta->title ?? pathinfo($fileName, PATHINFO_FILENAME);
 		$bookFolder = $parent->newFolder($parent->getNonExistingName($this->folderName($title)));
+		$file = $this->storeUpload($bookFolder, $tmpPath, $this->filenameValidator->sanitizeFilename($fileName));
 
+		$entry = new BookEntry($bookFolder, $parent === $root ? null : $parent->getName(), $file, null, null);
+		$this->saveMetadata($user, $entry, null, $meta, time());
+		return $this->getBook($user, $bookFolder->getId());
+	}
+
+	/**
+	 * Add a paper book: a book folder with a metadata.opf file
+	 *
+	 * @param array<string, mixed> $data title (required), authors, isbn, language, publisher, published, description and shelf
+	 * @return BookLibraryBook
+	 */
+	public function createPaperBook(IUser $user, array $data): array {
+		$meta = new BookMetadata();
+		// the title is checked even if it is missing
+		$this->applyMetadataChanges($meta, array_intersect_key($data, array_flip(BookMetadata::EDITABLE)) + ['title' => null], [], true);
+		$shelf = $this->nullIfEmpty($data['shelf'] ?? null);
+
+		$root = $this->getLibraryFolder($user);
+		$parent = $shelf !== null ? $this->getShelfFolder($root, $shelf, true) : $root;
+		$bookFolder = $parent->newFolder($parent->getNonExistingName($this->folderName((string)$meta->title)));
+		$opf = $bookFolder->newFile(self::OPF_FILE, $this->opfWriter->write(null, $meta));
+
+		$this->index($user, new BookEntry($bookFolder, $shelf === null ? null : $parent->getName(), null, $opf, null), null);
+		return $this->getBook($user, $bookFolder->getId());
+	}
+
+	/**
+	 * Add the EPUB file to a paper book
+	 *
+	 * @return BookLibraryBook
+	 */
+	public function addEpub(IUser $user, int $id, string $tmpPath, string $fileName): array {
+		$fileName = basename($fileName);
+		$this->parseUploadedEpub($tmpPath, $fileName);
+		$root = $this->getLibraryFolder($user);
+		$entry = $this->findEntry($root, $id);
+		if ($entry->epub !== null) {
+			throw new LibraryException($this->l10n->t('This book already has an EPUB file'));
+		}
+		$folder = $entry->folder;
+		$this->storeUpload($folder, $tmpPath, $folder->getNonExistingName($this->filenameValidator->sanitizeFilename($fileName)));
+		return $this->reindex($user, $root, $id);
+	}
+
+	/**
+	 * Store an uploaded image as cover.<extension> in the book folder. It
+	 * replaces the cover of the EPUB.
+	 *
+	 * @return BookLibraryBook
+	 */
+	public function setCover(IUser $user, int $id, string $tmpPath): array {
+		$size = @filesize($tmpPath);
+		if ($size === false || $size > self::MAX_COVER_SIZE) {
+			throw new LibraryException($this->l10n->t('The image is too large'));
+		}
+		$type = (new \finfo(FILEINFO_MIME_TYPE))->file($tmpPath);
+		$extension = is_string($type) ? (self::COVER_TYPES[$type] ?? null) : null;
+		if ($extension === null || @getimagesize($tmpPath) === false) {
+			throw new LibraryException($this->l10n->t('Please choose a JPEG, PNG or WebP image'));
+		}
+		$root = $this->getLibraryFolder($user);
+		$entry = $this->findEntry($root, $id);
+		foreach ($entry->folder->getDirectoryListing() as $node) {
+			if ($node instanceof File && in_array(strtolower($node->getName()), self::COVER_FILES, true)) {
+				$node->delete();
+			}
+		}
+		$this->storeUpload($entry->folder, $tmpPath, 'cover.' . $extension);
+		return $this->reindex($user, $root, $id);
+	}
+
+	/**
+	 * Read the files of a book again after they were changed
+	 *
+	 * @return BookLibraryBook
+	 */
+	private function reindex(IUser $user, Folder $root, int $id): array {
+		$entry = $this->findEntry($root, $id);
+		try {
+			$book = $this->mapper->findByFolderId($user->getUID(), $id);
+		} catch (DoesNotExistException) {
+			$book = null;
+		}
+		$this->index($user, $entry, $book);
+		return $this->getBook($user, $id);
+	}
+
+	/**
+	 * @throws LibraryException if it is no EPUB file
+	 */
+	private function parseUploadedEpub(string $tmpPath, string $fileName): BookMetadata {
+		if (!str_ends_with(strtolower($fileName), '.epub')) {
+			throw new LibraryException($this->l10n->t('Only EPUB files are supported'));
+		}
+		return $this->parser->parse($tmpPath)
+			?? throw new LibraryException($this->l10n->t('"%s" is not a valid EPUB file', [$fileName]));
+	}
+
+	private function storeUpload(Folder $folder, string $tmpPath, string $name): File {
 		$stream = fopen($tmpPath, 'rb');
 		if ($stream === false) {
 			throw new \RuntimeException('Could not read the uploaded file ' . $tmpPath);
 		}
 		try {
-			$file = $bookFolder->newFile($this->filenameValidator->sanitizeFilename($fileName), $stream);
+			return $folder->newFile($name, $stream);
 		} finally {
-			fclose($stream);
+			// newFile() closes the stream on some storages
+			/** @psalm-suppress RedundantCondition */
+			if (is_resource($stream)) {
+				fclose($stream);
+			}
 		}
-
-		$this->saveMetadata($user, $bookFolder, $file, null, $meta, time());
-		return $this->getBook($user, $bookFolder->getId());
 	}
 
 	/**
@@ -288,8 +390,8 @@ class LibraryService {
 		} catch (DoesNotExistException) {
 			$book = null; // not indexed yet
 		}
-		$tags = $this->tags->getTagsForFolders($user, [$entry['folder']->getId()]);
-		return $this->serialize($entry, $book, $tags[$entry['folder']->getId()] ?? []);
+		$tags = $this->tags->getTagsForFolders($user, [$id]);
+		return $this->serialize($entry, $book, $tags[$id] ?? []);
 	}
 
 	/**
@@ -297,7 +399,10 @@ class LibraryService {
 	 * anything is changed. The files are changed first, as that is what
 	 * fails most likely (permissions, locks), the index is saved last.
 	 *
-	 * @param array{title?: ?string, authors?: string[], shelf?: ?string, tags?: string[], status?: string, finishedAt?: ?int, upNext?: bool, rating?: ?int} $data
+	 * Changes of the metadata (title, authors, ISBN, ...) are written to the
+	 * book's metadata.opf, so they are kept with the book.
+	 *
+	 * @param array<string, mixed> $data the fields of BookMetadata::EDITABLE and shelf, tags, status, finishedAt, upNext, rating
 	 * @return BookLibraryBook
 	 */
 	public function updateBook(IUser $user, int $id, array $data): array {
@@ -306,14 +411,18 @@ class LibraryService {
 		try {
 			$book = $this->mapper->findByFolderId($user->getUID(), $id);
 		} catch (DoesNotExistException) {
-			$book = $this->index($user, $entry['folder'], $entry['file'], null);
+			$book = $this->index($user, $entry, null);
 		}
 
-		if (array_key_exists('title', $data)) {
-			$book->setTitle($this->validTitle($data['title']));
-		}
-		if (array_key_exists('authors', $data) && is_array($data['authors'])) {
-			$book->setAuthorList($this->authorList($book, $data['authors']));
+		$metadataChanges = array_intersect_key($data, array_flip(BookMetadata::EDITABLE));
+		$opfMeta = null;
+		if ($metadataChanges !== []) {
+			$opfMeta = new BookMetadata();
+			if ($entry->opf !== null) {
+				$opfMeta = $this->readOpf($entry->opf)
+					?? throw new LibraryException($this->l10n->t('The file %s of this book can not be read', [self::OPF_FILE]));
+			}
+			$this->applyMetadataChanges($opfMeta, $metadataChanges, $book->getAuthorList(), $entry->isPaper());
 		}
 		if (array_key_exists('status', $data)) {
 			$this->setStatus($book, (string)$data['status']);
@@ -336,7 +445,7 @@ class LibraryService {
 				$book->setUpNext(null);
 			}
 		}
-		$shelf = $entry['shelf'];
+		$shelf = $entry->shelf;
 		if (array_key_exists('shelf', $data)) {
 			$shelf = $this->nullIfEmpty($data['shelf']);
 			if ($shelf !== null) {
@@ -345,19 +454,89 @@ class LibraryService {
 		}
 
 		if (array_key_exists('tags', $data) && is_array($data['tags'])) {
-			$this->tags->setTags($user, $entry['folder']->getId(), array_map('strval', $data['tags']));
+			$this->tags->setTags($user, $id, array_map('strval', $data['tags']));
 		}
-		if ($shelf !== $entry['shelf']) {
+		if ($shelf !== $entry->shelf) {
 			$target = $shelf === null ? $root : $this->getShelfFolder($root, $shelf, true);
-			/** @var Folder $folder */
-			$folder = $entry['folder'];
-			$folder->move($target->getPath() . '/' . $target->getNonExistingName($folder->getName()));
+			$entry->folder->move($target->getPath() . '/' . $target->getNonExistingName($entry->folder->getName()));
 		}
-		if ($book->getUpdatedFields() !== []) {
+		if ($opfMeta !== null) {
+			// the folder might have been moved, so look it up again
+			$this->writeOpf($this->findEntry($root, $id), $opfMeta);
+			$this->index($user, $this->findEntry($root, $id), $book);
+		} elseif ($book->getUpdatedFields() !== []) {
 			$this->mapper->update($book);
 		}
 
 		return $this->getBook($user, $id);
+	}
+
+	/**
+	 * Validate the changed metadata fields and apply them
+	 *
+	 * @param array<string, mixed> $changes
+	 * @param list<array{name: string, sortName: ?string}> $currentAuthors to keep the sort names of known authors
+	 * @param bool $paper paper books need a title
+	 * @throws LibraryException if a value is invalid
+	 */
+	private function applyMetadataChanges(BookMetadata $meta, array $changes, array $currentAuthors, bool $paper): void {
+		foreach ($changes as $field => $value) {
+			if ($field !== 'authors' && $value !== null && !is_scalar($value)) {
+				throw new LibraryException($this->l10n->t('Invalid value for %s', [$field]));
+			}
+			switch ($field) {
+				case 'title':
+					$meta->title = $this->validTitle($value);
+					if ($meta->title === null && $paper) {
+						throw new LibraryException($this->l10n->t('Please enter a title'));
+					}
+					break;
+				case 'authors':
+					$meta->authors = $this->authorList($currentAuthors, is_array($value) ? $value : []);
+					break;
+				case 'isbn':
+					$isbn = $this->nullIfEmpty($value);
+					$meta->isbn = $isbn === null ? null
+						: (Isbn::normalize($isbn) ?? throw new LibraryException($this->l10n->t('"%s" is not a valid ISBN', [$isbn])));
+					break;
+				case 'language':
+					$language = $this->nullIfEmpty($value);
+					if ($language !== null && preg_match('/^[a-z]{2,3}([_-][a-z0-9]{1,8})*$/i', $language) !== 1) {
+						throw new LibraryException($this->l10n->t('Invalid language'));
+					}
+					$meta->language = $language === null ? null : mb_substr($language, 0, Book::LANGUAGE_MAX_LENGTH);
+					break;
+				case 'publisher':
+					$meta->publisher = $this->limitedText($value, Book::PUBLISHER_MAX_LENGTH, $this->l10n->t('Publisher'));
+					break;
+				case 'published':
+					$meta->published = $this->limitedText($value, Book::PUBLISHED_MAX_LENGTH, $this->l10n->t('Published'));
+					break;
+				case 'description':
+					$meta->description = $this->limitedText($value, Book::DESCRIPTION_MAX_LENGTH, $this->l10n->t('Description'));
+					break;
+			}
+		}
+	}
+
+	/**
+	 * @throws LibraryException if the text is too long
+	 */
+	private function limitedText(mixed $value, int $maxLength, string $label): ?string {
+		$text = $this->nullIfEmpty($value);
+		if ($text !== null && mb_strlen($text) > $maxLength) {
+			throw new LibraryException($this->l10n->t('%1$s must not be longer than %2$d characters', [$label, $maxLength]));
+		}
+		return $text;
+	}
+
+	private function writeOpf(BookEntry $entry, BookMetadata $meta): void {
+		$xml = $this->opfWriter->write($entry->opf?->getContent(), $meta);
+		if ($entry->opf !== null) {
+			$entry->opf->putContent($xml);
+		} else {
+			$entry->folder->newFile(self::OPF_FILE, $xml);
+		}
 	}
 
 	/**
@@ -456,7 +635,7 @@ class LibraryService {
 	public function deleteBook(IUser $user, int $id): void {
 		$root = $this->getLibraryFolder($user);
 		$entry = $this->findEntry($root, $id);
-		$entry['folder']->delete();
+		$entry->folder->delete();
 		try {
 			$this->mapper->delete($this->mapper->findByFolderId($user->getUID(), $id));
 		} catch (DoesNotExistException) {
@@ -467,7 +646,7 @@ class LibraryService {
 	public function getNotes(IUser $user, int $id): string {
 		$entry = $this->findEntry($this->getLibraryFolder($user), $id);
 		try {
-			$notes = $entry['folder']->get(self::NOTES_FILE);
+			$notes = $entry->folder->get(self::NOTES_FILE);
 			return $notes instanceof File ? $notes->getContent() : '';
 		} catch (NotFoundException) {
 			return '';
@@ -475,9 +654,7 @@ class LibraryService {
 	}
 
 	public function setNotes(IUser $user, int $id, string $content): void {
-		$entry = $this->findEntry($this->getLibraryFolder($user), $id);
-		/** @var Folder $folder */
-		$folder = $entry['folder'];
+		$folder = $this->findEntry($this->getLibraryFolder($user), $id)->folder;
 		try {
 			$notes = $folder->get(self::NOTES_FILE);
 			if (!$notes instanceof File) {
@@ -519,7 +696,7 @@ class LibraryService {
 	public function deleteShelf(IUser $user, string $name): void {
 		$root = $this->getLibraryFolder($user);
 		$folder = $this->getShelfFolder($root, $name, false);
-		if ($folder->searchByMime(self::EPUB_MIME) !== []) {
+		if ($folder->searchByMime(self::EPUB_MIME) !== [] || $this->searchOpfFiles($folder) !== []) {
 			throw new LibraryException($this->l10n->t('Only empty shelves can be deleted'));
 		}
 		$folder->delete();
@@ -535,33 +712,21 @@ class LibraryService {
 	}
 
 	/**
-	 * Find all books in the library. EPUB files which are not in a book
-	 * folder (directly in the library or on a shelf) are returned as "loose",
-	 * see organizeLibrary().
+	 * Find all books in the library: folders with an EPUB or a metadata.opf,
+	 * directly in the library or on a shelf. EPUB files which are not in a
+	 * book folder are returned as "loose", see organizeLibrary().
 	 *
-	 * @return array{entries: list<array{file: File, folder: Folder, shelf: ?string}>, loose: list<array{file: File, shelf: ?string}>, shelves: string[]}
+	 * @return array{entries: list<BookEntry>, loose: list<array{file: File, shelf: ?string}>, shelves: string[]}
 	 */
 	private function scan(Folder $root): array {
-		$rootPath = $root->getPath();
-		$byDepth = [1 => [], 2 => [], 3 => []];
-		foreach ($root->searchByMime(self::EPUB_MIME) as $file) {
-			if (!$file instanceof File) {
-				continue;
-			}
-			$relative = substr($file->getPath(), strlen($rootPath) + 1);
-			$parts = explode('/', $relative);
-			if (array_filter($parts, fn ($p) => str_starts_with($p, '.')) !== []) {
-				continue; // skip hidden folders and files
-			}
-			if (isset($byDepth[count($parts)])) {
-				$byDepth[count($parts)][] = ['file' => $file, 'parts' => $parts];
-			}
-		}
-		// the same EPUB wins as in findEntry() if a folder has several
-		foreach ($byDepth as &$items) {
-			usort($items, fn ($a, $b) => strnatcasecmp($a['file']->getPath(), $b['file']->getPath()));
-		}
-		unset($items);
+		$found = [
+			'epub' => $this->relativeFiles($root, $root->searchByMime(self::EPUB_MIME)),
+			'opf' => $this->relativeFiles($root, $this->searchOpfFiles($root)),
+			'cover' => $this->relativeFiles($root, array_filter(
+				$root->search('cover.'),
+				fn (Node $node) => in_array(strtolower($node->getName()), self::COVER_FILES, true),
+			)),
+		];
 
 		// a top level folder is a shelf if it contains book folders
 		$shelves = [];
@@ -570,41 +735,85 @@ class LibraryService {
 				$shelves[$node->getName()] = false;
 			}
 		}
-		foreach ($byDepth[3] as $item) {
-			$shelves[$item['parts'][0]] = true;
+		foreach ([...$found['epub'], ...$found['opf']] as $item) {
+			if (count($item['parts']) === 3) {
+				$shelves[$item['parts'][0]] = true;
+			}
 		}
 
-		$entries = [];
+		/** @var array<int, array{folder: Folder, shelf: ?string, epub: ?File, opf: ?File, cover: ?File}> $books */
+		$books = [];
 		$loose = [];
-		$seenFolders = [];
-		$add = function (File $file, ?string $shelf) use (&$entries, &$seenFolders) {
-			$folder = $file->getParent();
-			// only one book per folder
-			if (isset($seenFolders[$folder->getId()])) {
-				return;
+		foreach (['epub', 'opf'] as $kind) {
+			foreach ($found[$kind] as ['file' => $file, 'parts' => $parts]) {
+				$shelf = null;
+				if (count($parts) === 3) {
+					$shelf = $parts[0];
+				} elseif (count($parts) === 2 && ($shelves[$parts[0]] ?? false)) {
+					if ($kind === 'epub') {
+						$loose[] = ['file' => $file, 'shelf' => $parts[0]];
+					}
+					continue;
+				} elseif (count($parts) === 2) {
+					// a book folder without shelf
+					unset($shelves[$parts[0]]);
+				} else {
+					if ($kind === 'epub') {
+						$loose[] = ['file' => $file, 'shelf' => null];
+					}
+					continue;
+				}
+				$folder = $file->getParent();
+				$books[$folder->getId()] ??= ['folder' => $folder, 'shelf' => $shelf, 'epub' => null, 'opf' => null, 'cover' => null];
+				// the first file by name wins, the same as in findEntry()
+				$books[$folder->getId()][$kind] ??= $file;
 			}
-			$seenFolders[$folder->getId()] = true;
-			$entries[] = ['file' => $file, 'folder' => $folder, 'shelf' => $shelf];
-		};
-
-		foreach ($byDepth[3] as $item) {
-			$add($item['file'], $item['parts'][0]);
 		}
-		foreach ($byDepth[2] as $item) {
-			$top = $item['parts'][0];
-			if ($shelves[$top] ?? false) {
-				$loose[] = ['file' => $item['file'], 'shelf' => $top];
-			} else {
-				// a book folder without shelf
-				unset($shelves[$top]);
-				$add($item['file'], null);
+		foreach ($found['cover'] as ['file' => $file]) {
+			$folderId = $file->getParent()->getId();
+			if (isset($books[$folderId])) {
+				$books[$folderId]['cover'] ??= $file;
 			}
 		}
-		foreach ($byDepth[1] as $item) {
-			$loose[] = ['file' => $item['file'], 'shelf' => null];
-		}
 
+		$entries = array_map(
+			fn (array $b) => new BookEntry($b['folder'], $b['shelf'], $b['epub'], $b['opf'], $b['cover']),
+			array_values($books),
+		);
 		return ['entries' => $entries, 'loose' => $loose, 'shelves' => array_keys($shelves)];
+	}
+
+	/**
+	 * Visible files with their path relative to the root, sorted by path
+	 *
+	 * @param Node[] $nodes
+	 * @return list<array{file: File, parts: list<string>}>
+	 */
+	private function relativeFiles(Folder $root, array $nodes): array {
+		$prefix = $root->getPath() . '/';
+		$files = [];
+		foreach ($nodes as $node) {
+			if (!$node instanceof File || !str_starts_with($node->getPath(), $prefix)) {
+				continue;
+			}
+			$parts = explode('/', substr($node->getPath(), strlen($prefix)));
+			if (array_filter($parts, fn ($p) => str_starts_with($p, '.')) !== []) {
+				continue; // hidden folders and files
+			}
+			$files[] = ['file' => $node, 'parts' => $parts];
+		}
+		usort($files, fn ($a, $b) => strnatcasecmp($a['file']->getPath(), $b['file']->getPath()));
+		return $files;
+	}
+
+	/**
+	 * @return Node[] the metadata.opf files in the folder and its subfolders
+	 */
+	private function searchOpfFiles(Folder $folder): array {
+		return array_values(array_filter(
+			$folder->search(self::OPF_FILE),
+			fn (Node $node) => strtolower($node->getName()) === self::OPF_FILE,
+		));
 	}
 
 	/**
@@ -623,9 +832,18 @@ class LibraryService {
 		}
 	}
 
-	private function index(IUser $user, Folder $folder, File $file, ?Book $book): Book {
-		$meta = $this->parseFile($file);
-		return $this->saveMetadata($user, $folder, $file, $book, $meta ?? new EpubMetadata(), $file->getUploadTime() ?: $file->getMTime());
+	/**
+	 * Read the metadata from the book's files: metadata.opf wins over the
+	 * EPUB, the cover image over the EPUB's cover.
+	 */
+	private function index(IUser $user, BookEntry $entry, ?Book $book): Book {
+		$epubMeta = $entry->epub !== null ? $this->parseFile($entry->epub) : null;
+		$opfMeta = $entry->opf !== null ? $this->readOpf($entry->opf) : null;
+		$meta = BookMetadata::merge($opfMeta, $epubMeta);
+		if ($entry->cover !== null) {
+			$meta->cover = $this->readFile($entry->cover, self::MAX_COVER_SIZE) ?? $meta->cover;
+		}
+		return $this->saveMetadata($user, $entry, $book, $meta, $entry->addedAt());
 	}
 
 	/**
@@ -634,7 +852,7 @@ class LibraryService {
 	 * getStorage()->getLocalFile() also for nodes from a search, whose
 	 * internal path is relative to the folder that was searched.
 	 */
-	private function parseFile(File $file): ?EpubMetadata {
+	private function parseFile(File $file): ?BookMetadata {
 		$tmpPath = null;
 		try {
 			$in = $file->fopen('rb');
@@ -666,19 +884,34 @@ class LibraryService {
 		}
 	}
 
+	private function readOpf(File $file): ?BookMetadata {
+		$xml = $this->readFile($file, self::MAX_OPF_SIZE);
+		return $xml === null ? null : $this->parser->parseOpf($xml);
+	}
+
+	private function readFile(File $file, int $maxSize): ?string {
+		try {
+			return $file->getSize() > $maxSize ? null : $file->getContent();
+		} catch (\Throwable $e) {
+			$this->logger->info('Could not read ' . $file->getPath(), ['exception' => $e]);
+			return null;
+		}
+	}
+
 	/**
-	 * Turn author names from the frontend into the stored author list. The
-	 * sort names of already known authors are kept.
+	 * Turn author names from the frontend into an author list. The sort
+	 * names of already known authors are kept.
 	 *
-	 * @param string[] $names
+	 * @param list<array{name: string, sortName: ?string}> $currentAuthors
+	 * @param array<mixed> $names
 	 * @return list<array{name: string, sortName: ?string}>
 	 * @throws LibraryException if a name is too long
 	 */
-	private function authorList(Book $book, array $names): array {
-		$sortNames = array_column($book->getAuthorList(), 'sortName', 'name');
+	private function authorList(array $currentAuthors, array $names): array {
+		$sortNames = array_column($currentAuthors, 'sortName', 'name');
 		$authors = [];
 		foreach ($names as $name) {
-			$name = $this->nullIfEmpty($name);
+			$name = is_scalar($name) ? $this->nullIfEmpty($name) : null;
 			if ($name !== null && mb_strlen($name) > Book::AUTHOR_MAX_LENGTH) {
 				throw new LibraryException($this->l10n->t('Author names must not be longer than %d characters', [Book::AUTHOR_MAX_LENGTH]));
 			}
@@ -689,20 +922,22 @@ class LibraryService {
 		return array_values($authors);
 	}
 
-	private function saveMetadata(IUser $user, Folder $folder, File $file, ?Book $book, EpubMetadata $meta, int $addedAt): Book {
+	private function saveMetadata(IUser $user, BookEntry $entry, ?Book $book, BookMetadata $meta, int $addedAt): Book {
 		$isNew = $book === null;
+		$folderId = $entry->folder->getId();
 		$book ??= new Book();
 		$book->setUserId($user->getUID());
-		$book->setFolderId($folder->getId());
-		$book->setFileId($file->getId());
+		$book->setFolderId($folderId);
+		$book->setFileId($entry->epub?->getId());
 		$book->setTitle($this->truncate($meta->title, Book::TITLE_MAX_LENGTH));
 		$book->setAuthorList($meta->authors);
-		$book->setLanguage($this->truncate($meta->language, 32));
-		$book->setPublisher($this->truncate($meta->publisher, 512));
-		$book->setPublished($this->truncate($meta->published, 64));
+		$book->setIsbn($meta->isbn);
+		$book->setLanguage($this->truncate($meta->language, Book::LANGUAGE_MAX_LENGTH));
+		$book->setPublisher($this->truncate($meta->publisher, Book::PUBLISHER_MAX_LENGTH));
+		$book->setPublished($this->truncate($meta->published, Book::PUBLISHED_MAX_LENGTH));
 		$book->setDescription($meta->description);
-		$book->setHasCover($meta->cover !== null && $this->covers->store($folder->getId(), $meta->cover));
-		$book->setFileMtime($file->getMTime());
+		$book->setHasCover($meta->cover !== null && $this->covers->store($folderId, $meta->cover));
+		$book->setSourceVersion($entry->sourceVersion());
 		if ($isNew) {
 			$book->setAddedAt($addedAt);
 			try {
@@ -712,7 +947,7 @@ class LibraryService {
 					throw $e;
 				}
 				// indexed by a parallel request (e.g. a second browser tab) in the meantime
-				return $this->mapper->findByFolderId($user->getUID(), $folder->getId());
+				return $this->mapper->findByFolderId($user->getUID(), $folderId);
 			}
 		}
 		return $this->mapper->update($book);
@@ -722,10 +957,9 @@ class LibraryService {
 	 * Find a book by its id, the file id of its folder. Follows the same
 	 * rules as scan().
 	 *
-	 * @return array{file: File, folder: Folder, shelf: ?string}
 	 * @throws LibraryException if the folder is not a book in the library
 	 */
-	private function findEntry(Folder $root, int $id): array {
+	private function findEntry(Folder $root, int $id): BookEntry {
 		$notFound = new LibraryException($this->l10n->t('Book not found'), 404);
 		$folder = $root->getFirstNodeById($id);
 		if (!$folder instanceof Folder || $folder->getId() === $root->getId()) {
@@ -744,29 +978,36 @@ class LibraryService {
 		if ($shelf === null && $this->containsBookFolders($folder)) {
 			throw $notFound;
 		}
-		$file = $this->findEpub($folder) ?? throw $notFound;
-		return ['file' => $file, 'folder' => $folder, 'shelf' => $shelf];
-	}
 
-	/**
-	 * The EPUB directly in a book folder, the first by name if there are several
-	 */
-	private function findEpub(Folder $folder): ?File {
-		$epubs = array_filter(
-			$folder->getDirectoryListing(),
-			fn ($node) => $node instanceof File
-				&& $node->getMimetype() === self::EPUB_MIME
-				&& !str_starts_with($node->getName(), '.'),
-		);
-		usort($epubs, fn ($a, $b) => strnatcasecmp($a->getName(), $b->getName()));
-		return $epubs[0] ?? null;
+		$epubs = [];
+		$covers = [];
+		$opf = null;
+		foreach ($folder->getDirectoryListing() as $node) {
+			if (!$node instanceof File || str_starts_with($node->getName(), '.')) {
+				continue;
+			}
+			$name = strtolower($node->getName());
+			if ($node->getMimetype() === self::EPUB_MIME) {
+				$epubs[] = $node;
+			} elseif ($name === self::OPF_FILE) {
+				$opf = $node;
+			} elseif (in_array($name, self::COVER_FILES, true)) {
+				$covers[] = $node;
+			}
+		}
+		$byName = fn (File $a, File $b) => strnatcasecmp($a->getName(), $b->getName());
+		usort($epubs, $byName);
+		usort($covers, $byName);
+		if ($epubs === [] && $opf === null) {
+			throw $notFound;
+		}
+		return new BookEntry($folder, $shelf, $epubs[0] ?? null, $opf, $covers[0] ?? null);
 	}
 
 	private function containsBookFolders(Folder $folder): bool {
-		$prefix = $folder->getPath() . '/';
-		foreach ($folder->searchByMime(self::EPUB_MIME) as $file) {
-			$parts = explode('/', substr($file->getPath(), strlen($prefix)));
-			if (count($parts) === 2 && !str_starts_with($parts[0], '.') && !str_starts_with($parts[1], '.')) {
+		$files = $this->relativeFiles($folder, [...$folder->searchByMime(self::EPUB_MIME), ...$this->searchOpfFiles($folder)]);
+		foreach ($files as $item) {
+			if (count($item['parts']) === 2) {
 				return true;
 			}
 		}
@@ -813,29 +1054,28 @@ class LibraryService {
 	/**
 	 * @return BookLibraryBook
 	 */
-	private function serialize(array $entry, ?Book $book, array $tags): array {
-		/** @var File $file */
-		$file = $entry['file'];
-		/** @var Folder $folder */
-		$folder = $entry['folder'];
+	private function serialize(BookEntry $entry, ?Book $book, array $tags): array {
+		$folder = $entry->folder;
 		return [
 			'id' => $folder->getId(),
-			'fileId' => $file->getId(),
-			'fileName' => $file->getName(),
+			'format' => $entry->isPaper() ? 'paper' : 'ebook',
+			'fileId' => $entry->epub?->getId(),
+			'fileName' => $entry->epub?->getName(),
 			'folderName' => $folder->getName(),
 			'path' => $this->relativeToUserFolder($folder->getPath()),
-			'size' => $file->getSize(),
-			'shelf' => $entry['shelf'],
+			'size' => $entry->epub?->getSize(),
+			'shelf' => $entry->shelf,
 			'title' => $book?->getTitle() ?? $folder->getName(),
 			'author' => $book?->getAuthor(),
 			'authors' => $book?->getAuthorList() ?? [],
+			'isbn' => $book?->getIsbn(),
 			'language' => $book?->getLanguage(),
 			'publisher' => $book?->getPublisher(),
 			'published' => $book?->getPublished(),
 			'description' => $book?->getDescription(),
 			'hasCover' => (bool)$book?->getHasCover(),
-			'coverVersion' => $book?->getFileMtime() ?? 0,
-			'addedAt' => $book?->getAddedAt() ?? ($file->getUploadTime() ?: $file->getMTime()),
+			'coverVersion' => $book === null ? 0 : crc32($book->getSourceVersion()),
+			'addedAt' => $book?->getAddedAt() ?? $entry->addedAt(),
 			'indexed' => $book !== null,
 			'status' => $book?->getStatus() ?? Book::STATUS_UNREAD,
 			'finishedAt' => $book?->getFinishedAt(),

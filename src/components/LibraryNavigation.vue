@@ -5,11 +5,28 @@
 <template>
 	<NcAppNavigation :aria-label="t('Book library')">
 		<template #list>
-			<NcAppNavigationNew :text="t('Add books')" @click="$emit('upload')">
-				<template #icon>
-					<UploadIcon :size="20" />
-				</template>
-			</NcAppNavigationNew>
+			<div class="library-navigation__add">
+				<NcActions
+					variant="primary"
+					:menuName="t('Add books')"
+					class="library-navigation__add-menu">
+					<template #icon>
+						<PlusIcon :size="20" />
+					</template>
+					<NcActionButton closeAfterClick @click="$emit('upload')">
+						<template #icon>
+							<UploadIcon :size="20" />
+						</template>
+						{{ t('Upload EPUB files') }}
+					</NcActionButton>
+					<NcActionButton closeAfterClick @click="$emit('addPaperBook')">
+						<template #icon>
+							<BookPlusOutlineIcon :size="20" />
+						</template>
+						{{ t('Add paper book') }}
+					</NcActionButton>
+				</NcActions>
+			</div>
 
 			<NcAppNavigationItem :name="t('Library')" :to="{ name: 'home' }">
 				<template #icon>
@@ -152,10 +169,10 @@
 
 <script>
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+import NcActions from '@nextcloud/vue/components/NcActions'
 import NcAppNavigation from '@nextcloud/vue/components/NcAppNavigation'
 import NcAppNavigationCaption from '@nextcloud/vue/components/NcAppNavigationCaption'
 import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
-import NcAppNavigationNew from '@nextcloud/vue/components/NcAppNavigationNew'
 import NcAppNavigationNewItem from '@nextcloud/vue/components/NcAppNavigationNewItem'
 import NcCounterBubble from '@nextcloud/vue/components/NcCounterBubble'
 import AccountMultipleOutlineIcon from 'vue-material-design-icons/AccountMultipleOutline.vue'
@@ -166,6 +183,7 @@ import BookMultipleOutlineIcon from 'vue-material-design-icons/BookMultipleOutli
 import BookOpenPageVariantOutlineIcon from 'vue-material-design-icons/BookOpenPageVariantOutline.vue'
 import BookOpenVariantOutlineIcon from 'vue-material-design-icons/BookOpenVariantOutline.vue'
 import BookOutlineIcon from 'vue-material-design-icons/BookOutline.vue'
+import BookPlusOutlineIcon from 'vue-material-design-icons/BookPlusOutline.vue'
 import BookshelfIcon from 'vue-material-design-icons/Bookshelf.vue'
 import ClockOutlineIcon from 'vue-material-design-icons/ClockOutline.vue'
 import CogIcon from 'vue-material-design-icons/Cog.vue'
@@ -188,6 +206,7 @@ export default {
 		BookMultipleOutlineIcon,
 		BookOpenVariantOutlineIcon,
 		BookOutlineIcon,
+		BookPlusOutlineIcon,
 		BookshelfIcon,
 		ClockOutlineIcon,
 		CogIcon,
@@ -196,7 +215,7 @@ export default {
 		NcAppNavigation,
 		NcAppNavigationCaption,
 		NcAppNavigationItem,
-		NcAppNavigationNew,
+		NcActions,
 		NcAppNavigationNewItem,
 		NcCounterBubble,
 		PlusIcon,
@@ -205,7 +224,7 @@ export default {
 		UploadIcon,
 	},
 
-	emits: ['upload'],
+	emits: ['upload', 'addPaperBook'],
 
 	setup() {
 		return { state }
@@ -274,3 +293,16 @@ export default {
 	},
 }
 </script>
+
+<style scoped>
+/* the add menu looks like the "New" button of other apps */
+.library-navigation__add {
+	padding: calc(2 * var(--default-grid-baseline));
+	padding-bottom: var(--default-grid-baseline);
+}
+
+.library-navigation__add-menu,
+.library-navigation__add-menu :deep(.action-item__menutoggle) {
+	width: 100%;
+}
+</style>

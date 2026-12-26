@@ -13,17 +13,25 @@
 		<NcEmptyContent
 			v-else-if="state.loaded && state.books.length === 0 && state.uploads.length === 0"
 			:name="t('Your library is empty')"
-			:description="t('Add EPUB files or drop them here. They are stored in the folder {path} of your files.', { path: state.libraryPath })">
+			:description="t('Upload EPUB files, drop them here or add the paper books you own or borrowed. Everything is stored in the folder {path} of your files.', { path: state.libraryPath })">
 			<template #icon>
 				<BookOpenVariantOutlineIcon />
 			</template>
 			<template #action>
-				<NcButton variant="primary" @click="openUploadPicker">
-					<template #icon>
-						<UploadIcon :size="20" />
-					</template>
-					{{ t('Add books') }}
-				</NcButton>
+				<div class="empty-actions">
+					<NcButton variant="primary" @click="openUploadPicker">
+						<template #icon>
+							<UploadIcon :size="20" />
+						</template>
+						{{ t('Upload EPUB files') }}
+					</NcButton>
+					<NcButton @click="openAddPaperBook">
+						<template #icon>
+							<BookPlusOutlineIcon :size="20" />
+						</template>
+						{{ t('Add paper book') }}
+					</NcButton>
+				</div>
 			</template>
 		</NcEmptyContent>
 
@@ -63,6 +71,7 @@ import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import BookOpenVariantOutlineIcon from 'vue-material-design-icons/BookOpenVariantOutline.vue'
+import BookPlusOutlineIcon from 'vue-material-design-icons/BookPlusOutline.vue'
 import UploadIcon from 'vue-material-design-icons/Upload.vue'
 import BookGrid from '../components/BookGrid.vue'
 import LibrarySectionHeader from '../components/LibrarySectionHeader.vue'
@@ -84,11 +93,12 @@ export default {
 		NcButton,
 		NcEmptyContent,
 		NcLoadingIcon,
+		BookPlusOutlineIcon,
 		UploadIcon,
 		UploadProgress,
 	},
 
-	inject: ['openUploadPicker'],
+	inject: ['openUploadPicker', 'openAddPaperBook'],
 
 	setup() {
 		return { state }
@@ -124,6 +134,13 @@ export default {
 </script>
 
 <style scoped>
+.empty-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: calc(2 * var(--default-grid-baseline));
+}
+
 .library-view {
 	padding: calc(2 * var(--default-grid-baseline)) calc(4 * var(--default-grid-baseline));
 	/* leave room for the navigation toggle */

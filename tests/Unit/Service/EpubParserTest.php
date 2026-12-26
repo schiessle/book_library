@@ -32,6 +32,8 @@ class EpubParserTest extends TestCase {
 			<?xml version="1.0" encoding="UTF-8"?>
 			<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id">
 				<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+					<dc:identifier id="id">urn:uuid:9f2b1c3e-0000-4000-8000-000000000001</dc:identifier>
+					<dc:identifier>urn:isbn:978-0-316-08068-2</dc:identifier>
 					<dc:title>  The   Dragon Path </dc:title>
 					<dc:creator id="a1">Daniel Abraham</dc:creator>
 					<meta refines="#a1" property="file-as">Abraham, Daniel</meta>
@@ -56,6 +58,7 @@ class EpubParserTest extends TestCase {
 		$this->assertSame('The Dragon Path', $meta->title);
 		// the editor is skipped as there is an author
 		$this->assertSame([['name' => 'Daniel Abraham', 'sortName' => 'Abraham, Daniel']], $meta->authors);
+		$this->assertSame('9780316080682', $meta->isbn);
 		$this->assertSame('en-US', $meta->language);
 		$this->assertSame('Orbit', $meta->publisher);
 		$this->assertSame('2011-04-07', $meta->published);

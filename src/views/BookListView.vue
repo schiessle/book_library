@@ -67,12 +67,20 @@
 				<BookshelfIcon />
 			</template>
 			<template v-if="!filter && $route.name === 'shelf'" #action>
-				<NcButton variant="primary" @click="openUploadPicker">
-					<template #icon>
-						<UploadIcon :size="20" />
-					</template>
-					{{ t('Add books') }}
-				</NcButton>
+				<div class="empty-actions">
+					<NcButton variant="primary" @click="openUploadPicker">
+						<template #icon>
+							<UploadIcon :size="20" />
+						</template>
+						{{ t('Upload EPUB files') }}
+					</NcButton>
+					<NcButton @click="openAddPaperBook">
+						<template #icon>
+							<BookPlusOutlineIcon :size="20" />
+						</template>
+						{{ t('Add paper book') }}
+					</NcButton>
+				</div>
 			</template>
 		</NcEmptyContent>
 		<BookGrid v-else :books="books" />
@@ -89,6 +97,7 @@ import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
 import NcRadioGroupButton from '@nextcloud/vue/components/NcRadioGroupButton'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import AccountOutlineIcon from 'vue-material-design-icons/AccountOutline.vue'
+import BookPlusOutlineIcon from 'vue-material-design-icons/BookPlusOutline.vue'
 import BookshelfIcon from 'vue-material-design-icons/Bookshelf.vue'
 import CalendarCheckOutlineIcon from 'vue-material-design-icons/CalendarCheckOutline.vue'
 import CalendarPlusOutlineIcon from 'vue-material-design-icons/CalendarPlusOutline.vue'
@@ -179,11 +188,12 @@ export default {
 		NcRadioGroupButton,
 		NcTextField,
 		SortVariantIcon,
+		BookPlusOutlineIcon,
 		UploadIcon,
 		UploadProgress,
 	},
 
-	inject: ['openUploadPicker'],
+	inject: ['openUploadPicker', 'openAddPaperBook'],
 
 	props: {
 		shelf: {
@@ -342,6 +352,13 @@ export default {
 </script>
 
 <style scoped>
+.empty-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: calc(2 * var(--default-grid-baseline));
+}
+
 .library-view {
 	padding: calc(2 * var(--default-grid-baseline)) calc(4 * var(--default-grid-baseline));
 	padding-inline-start: calc(var(--default-clickable-area) + 4 * var(--default-grid-baseline));

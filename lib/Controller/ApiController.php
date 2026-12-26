@@ -11,6 +11,7 @@ namespace OCA\BookLibrary\Controller;
 
 use OCA\BookLibrary\AppInfo\Application;
 use OCA\BookLibrary\ResponseDefinitions;
+use OCA\BookLibrary\Service\BookMetadata;
 use OCA\BookLibrary\Service\LibraryException;
 use OCA\BookLibrary\Service\LibraryService;
 use OCP\AppFramework\Http;
@@ -127,17 +128,102 @@ class ApiController extends OCSController {
 	#[ApiRoute(verb: 'POST', url: '/api/v1/books')]
 	public function upload(?string $shelf = null): DataResponse {
 		return $this->handle(function (IUser $user) use ($shelf) {
-			$file = $this->request->getUploadedFile('book');
-			if (!is_array($file) || !isset($file['tmp_name']) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-				$error = is_array($file) ? ($file['error'] ?? UPLOAD_ERR_NO_FILE) : UPLOAD_ERR_NO_FILE;
-				throw new LibraryException(match ($error) {
-					UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => $this->l10n->t('The file is too large'),
-					UPLOAD_ERR_NO_FILE => $this->l10n->t('No file was uploaded'),
-					default => $this->l10n->t('The upload failed'),
-				});
-			}
-			return $this->library->importBook($user, $file['tmp_name'], (string)$file['name'], $shelf);
+			$file = $this->uploadedFile('book');
+			return $this->library->importBook($user, $file['tmp_name'], $file['name'], $shelf);
 		}, Http::STATUS_CREATED);
+	}
+
+	/**
+	 * Add a paper book
+	 *
+	 * Creates a book folder with a metadata.opf file. The other fields are
+	 * the same as for changing a book.
+	 *
+	 * @param string $title Title of the book
+	 * @param ?string $shelf Shelf to put the book on, none if empty
+	 * @return DataResponse<Http::STATUS_CREATED, BookLibraryBook, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
+	 *
+	 * 201: The book was added to the library
+	 * 400: A value is invalid, e.g. the title is missing
+	 * 403: Not allowed to write to the library folder
+	 * 404: Not used for books which are created
+	 * 423: A file is locked, try again later
+	 * 500: Unexpected error
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/books/paper')]
+	public function createPaperBook(string $title = '', ?string $shelf = null): DataResponse {
+		$data = array_intersect_key($this->request->getParams(), array_flip(BookMetadata::EDITABLE));
+		$data['title'] = $title;
+		$data['shelf'] = $shelf;
+		return $this->handle(fn (IUser $user) => $this->library->createPaperBook($user, $data), Http::STATUS_CREATED);
+	}
+
+	/**
+	 * Add the EPUB file to a paper book
+	 *
+	 * The EPUB file is sent as multipart form field "book". Afterwards the
+	 * book is an ebook, the metadata entered for the paper book is kept.
+	 *
+	 * @param int $id Id of the book, the file id of its folder
+	 * @return DataResponse<Http::STATUS_OK, BookLibraryBook, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
+	 *
+	 * 200: The EPUB file was added
+	 * 400: No valid EPUB file was uploaded or the book already has one
+	 * 403: Not allowed to write to the book folder
+	 * 404: Book not found
+	 * 423: A file is locked, try again later
+	 * 500: Unexpected error
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/books/{id}/epub', requirements: ['id' => '\d+'])]
+	public function addEpub(int $id): DataResponse {
+		return $this->handle(function (IUser $user) use ($id) {
+			$file = $this->uploadedFile('book');
+			return $this->library->addEpub($user, $id, $file['tmp_name'], $file['name']);
+		});
+	}
+
+	/**
+	 * Set the cover of a book
+	 *
+	 * The image (JPEG, PNG or WebP) is sent as multipart form field "cover"
+	 * and stored as cover.<extension> in the book folder. It replaces the
+	 * cover of the EPUB file.
+	 *
+	 * @param int $id Id of the book, the file id of its folder
+	 * @return DataResponse<Http::STATUS_OK, BookLibraryBook, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
+	 *
+	 * 200: The cover was changed
+	 * 400: No supported image was uploaded
+	 * 403: Not allowed to write to the book folder
+	 * 404: Book not found
+	 * 423: A file is locked, try again later
+	 * 500: Unexpected error
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'POST', url: '/api/v1/books/{id}/cover', requirements: ['id' => '\d+'])]
+	public function setCover(int $id): DataResponse {
+		return $this->handle(function (IUser $user) use ($id) {
+			return $this->library->setCover($user, $id, $this->uploadedFile('cover')['tmp_name']);
+		});
+	}
+
+	/**
+	 * @return array{tmp_name: string, name: string}
+	 * @throws LibraryException if no file was uploaded
+	 */
+	private function uploadedFile(string $field): array {
+		$file = $this->request->getUploadedFile($field);
+		$error = is_array($file) ? ($file['error'] ?? UPLOAD_ERR_NO_FILE) : UPLOAD_ERR_NO_FILE;
+		if (!is_array($file) || !isset($file['tmp_name']) || $error !== UPLOAD_ERR_OK) {
+			throw new LibraryException(match ($error) {
+				UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => $this->l10n->t('The file is too large'),
+				UPLOAD_ERR_NO_FILE => $this->l10n->t('No file was uploaded'),
+				default => $this->l10n->t('The upload failed'),
+			});
+		}
+		return ['tmp_name' => (string)$file['tmp_name'], 'name' => (string)($file['name'] ?? '')];
 	}
 
 	/**
@@ -162,11 +248,14 @@ class ApiController extends OCSController {
 	/**
 	 * Change a book
 	 *
-	 * Only the fields which are sent are changed: title (string, empty for
-	 * the file name), authors (list of names), shelf (string, empty for none),
-	 * tags (list of tag names, missing tags are created), status (unread,
-	 * reading, read or dnf), finishedAt (unix timestamp, read books only),
-	 * upNext (bool) and rating (1 to 5, empty for none, read books only).
+	 * Only the fields which are sent are changed: title, authors (list of
+	 * names), isbn, language (e.g. "en"), publisher, published (e.g. a year)
+	 * and description are written to the metadata.opf in the book folder;
+	 * for ebooks empty values fall back to the EPUB's metadata. shelf
+	 * (string, empty for none), tags (list of tag names, missing tags are
+	 * created), status (unread, reading, read or dnf), finishedAt (unix
+	 * timestamp, read books only), upNext (bool) and rating (1 to 5, empty
+	 * for none, read books only).
 	 *
 	 * @param int $id Id of the book, the file id of its folder
 	 * @return DataResponse<Http::STATUS_OK, BookLibraryBook, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
@@ -182,7 +271,7 @@ class ApiController extends OCSController {
 	#[ApiRoute(verb: 'PUT', url: '/api/v1/books/{id}', requirements: ['id' => '\d+'])]
 	public function updateBook(int $id): DataResponse {
 		$params = $this->request->getParams();
-		$data = array_intersect_key($params, array_flip(['title', 'authors', 'shelf', 'tags', 'status', 'finishedAt', 'upNext', 'rating']));
+		$data = array_intersect_key($params, array_flip([...BookMetadata::EDITABLE, 'shelf', 'tags', 'status', 'finishedAt', 'upNext', 'rating']));
 		return $this->handle(fn (IUser $user) => $this->library->updateBook($user, $id, $data));
 	}
 
