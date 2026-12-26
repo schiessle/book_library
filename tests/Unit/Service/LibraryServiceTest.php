@@ -390,6 +390,35 @@ class LibraryServiceTest extends TestCase {
 		$this->assertStringNotContainsString('dc:language', (string)$written);
 	}
 
+	public function testHighlightsAreFound(): void {
+		$withHighlights = $this->epub('Notes/Thinking/thinking.epub');
+		$without = $this->epub('Notes/Other/other.epub');
+		$highlights = $this->createMock(File::class);
+		$highlights->method('getName')->willReturn('highlights.md');
+		$highlights->method('getPath')->willReturn(self::ROOT . '/Notes/Thinking/highlights.md');
+		$highlights->method('getParent')->willReturn($withHighlights->getParent());
+		$this->root->method('searchByMime')->willReturn([$withHighlights, $without]);
+		$this->searches[self::ROOT]['highlights.md'] = [$highlights];
+		$this->root->method('getDirectoryListing')->willReturn([$this->folder(self::ROOT . '/Notes')]);
+		$this->mapper->method('findAllForUser')->willReturn([]);
+		$this->tags->method('getTagsForFolders')->willReturn([]);
+		$this->tags->method('getAssignableTags')->willReturn([]);
+
+		$library = $this->service->getLibrary($this->user);
+
+		$this->assertEquals(['other.epub' => false, 'thinking.epub' => true], array_column($library['books'], 'hasHighlights', 'fileName'));
+	}
+
+	public function testEmptyHighlightsCreateNoFile(): void {
+		$book = $this->existingBook();
+		$folder = $this->root->getFirstNodeById($book->getFolderId());
+		$folder->method('get')->with('highlights.md')->willThrowException(new \OCP\Files\NotFoundException());
+		$folder->expects($this->once())->method('newFile')->with('highlights.md', '> First quote');
+
+		$this->service->setHighlights($this->user, $book->getFolderId(), '');
+		$this->service->setHighlights($this->user, $book->getFolderId(), '> First quote');
+	}
+
 	public function testHomeFolderCanNotBeTheLibrary(): void {
 		$this->expectException(LibraryException::class);
 		$this->service->setLibraryPath($this->user, '//');

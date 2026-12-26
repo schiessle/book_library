@@ -16,11 +16,11 @@
 - Title, authors, ISBN and cover are read from the EPUB file. Browse your books by author, sorted by last name
 - Add the **paper books** you own or borrowed, with their details and a cover photo, and add the EPUB file later if you get the ebook
 - Find the details and the cover of a book **online**, in Open Library, the German National Library and Google Books (turned on by an admin)
-- Notes are stored in a `README.md` next to the book
+- Notes are stored in a `README.md` next to the book, the passages you highlighted while reading in a `highlights.md`
 - Keep track of what you are **reading**, what you have **read** or didn't finish, and line up the books you want to read **next**
 - **Rate** the books you have read with one to five stars
 ]]></description>
-	<version>0.1.8</version>
+	<version>0.1.9</version>
 	<licence>agpl</licence>
 	<author mail="bjoern.schiessle@nextcloud.com">Bjoern Schiessle</author>
 	<namespace>BookLibrary</namespace>

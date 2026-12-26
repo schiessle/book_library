@@ -80,6 +80,9 @@ export const deleteBook = async (id) => axios.delete(url(`/books/${id}`), config
 export const fetchNotes = async (id) => data(await axios.get(url(`/books/${id}/notes`), config)).content
 export const saveNotes = async (id, content) => axios.put(url(`/books/${id}/notes`), { content }, config)
 
+export const fetchHighlights = async (id) => data(await axios.get(url(`/books/${id}/highlights`), config)).content
+export const saveHighlights = async (id, content) => axios.put(url(`/books/${id}/highlights`), { content }, config)
+
 export const createShelf = async (name) => axios.post(url('/shelves'), { name }, config)
 export const renameShelf = async (name, newName) => axios.put(url('/shelves'), { name, newName }, config)
 export const deleteShelf = async (name) => axios.delete(url('/shelves'), { ...config, params: { name } })

@@ -75,6 +75,7 @@ namespace OCA\BookLibrary;
  *     finishedAt: ?int,
  *     upNext: ?int,
  *     rating: ?int,
+ *     hasHighlights: bool,
  *     tags: list<BookLibraryTag>,
  * }
  *

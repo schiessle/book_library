@@ -50,6 +50,7 @@ use Psr\Log\LoggerInterface;
 class LibraryService {
 	public const DEFAULT_PATH = '/books';
 	public const NOTES_FILE = 'README.md';
+	public const HIGHLIGHTS_FILE = 'highlights.md';
 	public const OPF_FILE = 'metadata.opf';
 	public const COVER_FILES = ['cover.jpg', 'cover.jpeg', 'cover.png', 'cover.webp'];
 	private const COVER_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
@@ -644,26 +645,50 @@ class LibraryService {
 	}
 
 	public function getNotes(IUser $user, int $id): string {
-		$entry = $this->findEntry($this->getLibraryFolder($user), $id);
+		return $this->readTextFile($user, $id, self::NOTES_FILE);
+	}
+
+	public function setNotes(IUser $user, int $id, string $content): void {
+		$this->writeTextFile($user, $id, self::NOTES_FILE, $content);
+	}
+
+	/**
+	 * The highlights are a highlights.md in the book folder, filled by the
+	 * user, e.g. with an export of their reading app
+	 */
+	public function getHighlights(IUser $user, int $id): string {
+		return $this->readTextFile($user, $id, self::HIGHLIGHTS_FILE);
+	}
+
+	public function setHighlights(IUser $user, int $id, string $content): void {
+		$this->writeTextFile($user, $id, self::HIGHLIGHTS_FILE, $content);
+	}
+
+	private function readTextFile(IUser $user, int $id, string $name): string {
+		$folder = $this->findEntry($this->getLibraryFolder($user), $id)->folder;
 		try {
-			$notes = $entry->folder->get(self::NOTES_FILE);
-			return $notes instanceof File ? $notes->getContent() : '';
+			$file = $folder->get($name);
+			return $file instanceof File ? $file->getContent() : '';
 		} catch (NotFoundException) {
 			return '';
 		}
 	}
 
-	public function setNotes(IUser $user, int $id, string $content): void {
+	/**
+	 * A missing file is only created for content: opening an empty tab
+	 * leaves nothing behind. An existing file is kept, even if emptied.
+	 */
+	private function writeTextFile(IUser $user, int $id, string $name, string $content): void {
 		$folder = $this->findEntry($this->getLibraryFolder($user), $id)->folder;
 		try {
-			$notes = $folder->get(self::NOTES_FILE);
-			if (!$notes instanceof File) {
-				throw new LibraryException($this->l10n->t('%s is not a file', [self::NOTES_FILE]));
+			$file = $folder->get($name);
+			if (!$file instanceof File) {
+				throw new LibraryException($this->l10n->t('%s is not a file', [$name]));
 			}
-			$notes->putContent($content);
+			$file->putContent($content);
 		} catch (NotFoundException) {
 			if ($content !== '') {
-				$folder->newFile(self::NOTES_FILE, $content);
+				$folder->newFile($name, $content);
 			}
 		}
 	}
@@ -726,6 +751,10 @@ class LibraryService {
 				$root->search('cover.'),
 				fn (Node $node) => in_array(strtolower($node->getName()), self::COVER_FILES, true),
 			)),
+			'highlights' => $this->relativeFiles($root, array_filter(
+				$root->search(self::HIGHLIGHTS_FILE),
+				fn (Node $node) => strtolower($node->getName()) === self::HIGHLIGHTS_FILE,
+			)),
 		];
 
 		// a top level folder is a shelf if it contains book folders
@@ -741,7 +770,7 @@ class LibraryService {
 			}
 		}
 
-		/** @var array<int, array{folder: Folder, shelf: ?string, epub: ?File, opf: ?File, cover: ?File}> $books */
+		/** @var array<int, array{folder: Folder, shelf: ?string, epub: ?File, opf: ?File, cover: ?File, highlights: ?File}> $books */
 		$books = [];
 		$loose = [];
 		foreach (['epub', 'opf'] as $kind) {
@@ -764,20 +793,22 @@ class LibraryService {
 					continue;
 				}
 				$folder = $file->getParent();
-				$books[$folder->getId()] ??= ['folder' => $folder, 'shelf' => $shelf, 'epub' => null, 'opf' => null, 'cover' => null];
+				$books[$folder->getId()] ??= ['folder' => $folder, 'shelf' => $shelf, 'epub' => null, 'opf' => null, 'cover' => null, 'highlights' => null];
 				// the first file by name wins, the same as in findEntry()
 				$books[$folder->getId()][$kind] ??= $file;
 			}
 		}
-		foreach ($found['cover'] as ['file' => $file]) {
-			$folderId = $file->getParent()->getId();
-			if (isset($books[$folderId])) {
-				$books[$folderId]['cover'] ??= $file;
+		foreach (['cover', 'highlights'] as $kind) {
+			foreach ($found[$kind] as ['file' => $file]) {
+				$folderId = $file->getParent()->getId();
+				if (isset($books[$folderId])) {
+					$books[$folderId][$kind] ??= $file;
+				}
 			}
 		}
 
 		$entries = array_map(
-			fn (array $b) => new BookEntry($b['folder'], $b['shelf'], $b['epub'], $b['opf'], $b['cover']),
+			fn (array $b) => new BookEntry($b['folder'], $b['shelf'], $b['epub'], $b['opf'], $b['cover'], $b['highlights']),
 			array_values($books),
 		);
 		return ['entries' => $entries, 'loose' => $loose, 'shelves' => array_keys($shelves)];
@@ -982,6 +1013,7 @@ class LibraryService {
 		$epubs = [];
 		$covers = [];
 		$opf = null;
+		$highlights = null;
 		foreach ($folder->getDirectoryListing() as $node) {
 			if (!$node instanceof File || str_starts_with($node->getName(), '.')) {
 				continue;
@@ -991,6 +1023,8 @@ class LibraryService {
 				$epubs[] = $node;
 			} elseif ($name === self::OPF_FILE) {
 				$opf = $node;
+			} elseif ($name === self::HIGHLIGHTS_FILE) {
+				$highlights = $node;
 			} elseif (in_array($name, self::COVER_FILES, true)) {
 				$covers[] = $node;
 			}
@@ -1001,7 +1035,7 @@ class LibraryService {
 		if ($epubs === [] && $opf === null) {
 			throw $notFound;
 		}
-		return new BookEntry($folder, $shelf, $epubs[0] ?? null, $opf, $covers[0] ?? null);
+		return new BookEntry($folder, $shelf, $epubs[0] ?? null, $opf, $covers[0] ?? null, $highlights);
 	}
 
 	private function containsBookFolders(Folder $folder): bool {
@@ -1081,6 +1115,7 @@ class LibraryService {
 			'finishedAt' => $book?->getFinishedAt(),
 			'upNext' => $book?->getUpNext(),
 			'rating' => $book?->getRating(),
+			'hasHighlights' => $entry->highlights !== null,
 			'tags' => $tags,
 		];
 	}

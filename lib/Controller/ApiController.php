@@ -342,6 +342,53 @@ class ApiController extends OCSController {
 	}
 
 	/**
+	 * Get the highlights of a book
+	 *
+	 * The highlights are stored in a highlights.md next to the book, e.g. an
+	 * export of the reading app.
+	 *
+	 * @param int $id Id of the book, the file id of its folder
+	 * @return DataResponse<Http::STATUS_OK, array{content: string}, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
+	 *
+	 * 200: The highlights, empty if there are none
+	 * 400: Invalid input
+	 * 403: Not allowed to read the book
+	 * 404: Book not found
+	 * 423: A file is locked, try again later
+	 * 500: Unexpected error
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'GET', url: '/api/v1/books/{id}/highlights', requirements: ['id' => '\d+'])]
+	public function getHighlights(int $id): DataResponse {
+		return $this->handle(fn (IUser $user) => ['content' => $this->library->getHighlights($user, $id)]);
+	}
+
+	/**
+	 * Save the highlights of a book
+	 *
+	 * highlights.md is only created if the content is not empty.
+	 *
+	 * @param int $id Id of the book, the file id of its folder
+	 * @param string $content The highlights in Markdown
+	 * @return DataResponse<Http::STATUS_OK, array{content: string}, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
+	 *
+	 * 200: The highlights were saved
+	 * 400: Invalid input
+	 * 403: Not allowed to change the book
+	 * 404: Book not found
+	 * 423: A file is locked, try again later
+	 * 500: Unexpected error
+	 */
+	#[NoAdminRequired]
+	#[ApiRoute(verb: 'PUT', url: '/api/v1/books/{id}/highlights', requirements: ['id' => '\d+'])]
+	public function setHighlights(int $id, string $content = ''): DataResponse {
+		return $this->handle(function (IUser $user) use ($id, $content) {
+			$this->library->setHighlights($user, $id, $content);
+			return ['content' => $content];
+		});
+	}
+
+	/**
 	 * Change the order of the "Up next" list
 	 *
 	 * @param list<int> $ids Ids of the books in the new order, books of the list which are missing are appended

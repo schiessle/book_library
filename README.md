@@ -23,6 +23,7 @@ Book library turns a folder in your Nextcloud into a book shelf: it shows your b
 - **Up next**: line up the books you want to read next and change the order by drag and drop
 - **Ratings**: give the books you have read one to five stars. When you finish a book, the app asks how you liked it
 - **Notes**: write notes about a book. They are saved as a `README.md` next to the book, so you can also edit them in the Files app or the Text app
+- **Highlights**: keep the passages you highlighted while reading, for example exported from your reading app as Markdown. They are saved as `highlights.md` next to the book and shown formatted in their own tab
 - **Search and sort**: filter every list by title or author and sort it by title, author, date added, date finished or rating. Every list remembers its sort order
 - **Drag and drop upload**: drop EPUB files onto the app to add them, directly onto the shelf you are looking at
 
@@ -40,7 +41,8 @@ books/
 ├── Classics/                         ← a shelf
 │   ├── Pride and Prejudice/          ← a book folder
 │   │   ├── pride-and-prejudice.epub
-│   │   └── README.md                 ← your notes
+│   │   ├── README.md                 ← your notes
+│   │   └── highlights.md             ← your highlights
 │   └── Der Process/                  ← a paper book
 │       ├── metadata.opf              ← title, authors, ISBN, ...
 │       └── cover.jpg

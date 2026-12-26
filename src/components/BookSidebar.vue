@@ -22,6 +22,12 @@
 				</template>
 				{{ t('Edit details') }}
 			</NcActionButton>
+			<NcActionButton v-if="!book.hasHighlights && !addingHighlights" closeAfterClick @click="addHighlights">
+				<template #icon>
+					<FormatQuoteCloseOutlineIcon :size="20" />
+				</template>
+				{{ t('Add highlights') }}
+			</NcActionButton>
 			<NcActionButton v-if="isPaper" closeAfterClick @click="$refs.epubInput.click()">
 				<template #icon>
 					<BookArrowUpOutlineIcon :size="20" />
@@ -192,6 +198,17 @@
 			<BookNotes :book="book" />
 		</NcAppSidebarTab>
 
+		<NcAppSidebarTab
+			v-if="book.hasHighlights || addingHighlights"
+			id="highlights"
+			:name="t('Highlights')"
+			:order="3">
+			<template #icon>
+				<FormatQuoteCloseOutlineIcon :size="20" />
+			</template>
+			<BookNotes :book="book" kind="highlights" @created="markHighlights" />
+		</NcAppSidebarTab>
+
 		<NcDialog
 			v-model:open="confirmDelete"
 			:name="t('Delete book')"
@@ -229,6 +246,7 @@ import CloseIcon from 'vue-material-design-icons/Close.vue'
 import DeleteIcon from 'vue-material-design-icons/Delete.vue'
 import DownloadIcon from 'vue-material-design-icons/Download.vue'
 import FolderOutlineIcon from 'vue-material-design-icons/FolderOutline.vue'
+import FormatQuoteCloseOutlineIcon from 'vue-material-design-icons/FormatQuoteCloseOutline.vue'
 import InformationOutlineIcon from 'vue-material-design-icons/InformationOutline.vue'
 import NoteTextOutlineIcon from 'vue-material-design-icons/NoteTextOutline.vue'
 import PencilOutlineIcon from 'vue-material-design-icons/PencilOutline.vue'
@@ -243,7 +261,7 @@ import { t } from '../l10n.js'
 import { languageName } from '../languages.js'
 import { downloadUrl, filesAppUrl } from '../services/api.js'
 import { STATUS_READ, STATUS_UNREAD, STATUSES, statusInfo } from '../status.js'
-import { addEpub, authorsByKey, deleteBook, state, updateBook, updateReading, upNextBooks } from '../store.js'
+import { addEpub, authorsByKey, deleteBook, markHighlights, state, updateBook, updateReading, upNextBooks } from '../store.js'
 
 const NO_SHELF = ''
 const MORE_LIMIT = 10
@@ -282,6 +300,7 @@ export default {
 		DeleteIcon,
 		DownloadIcon,
 		FolderOutlineIcon,
+		FormatQuoteCloseOutlineIcon,
 		InformationOutlineIcon,
 		NcActionButton,
 		NcActionLink,
@@ -309,6 +328,8 @@ export default {
 			saving: null,
 			confirmDelete: false,
 			editing: false,
+			/** the highlights tab is shown before highlights.md exists */
+			addingHighlights: false,
 			showFileDetails: loadFileDetailsOpen(),
 			statuses: STATUSES,
 			today: new Date(),
@@ -418,6 +439,10 @@ export default {
 		'book.id': function() {
 			this.confirmDelete = false
 			this.editing = false
+			this.addingHighlights = false
+			if (this.activeTab === 'highlights' && !this.book.hasHighlights) {
+				this.activeTab = 'details'
+			}
 		},
 
 	},
@@ -476,6 +501,16 @@ export default {
 
 		onTagsChange(names) {
 			this.save('tags', { tags: names.map((name) => name.trim()).filter(Boolean) })
+		},
+
+		markHighlights,
+
+		addHighlights() {
+			this.addingHighlights = true
+			// the tab has to exist before it can be activated
+			this.$nextTick(() => {
+				this.activeTab = 'highlights'
+			})
 		},
 
 		onEpubPicked(event) {

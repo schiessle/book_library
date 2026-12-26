@@ -24,6 +24,7 @@ class BookEntry {
 		public readonly ?File $epub,
 		public readonly ?File $opf,
 		public readonly ?File $cover,
+		public readonly ?File $highlights = null,
 	) {
 	}
 

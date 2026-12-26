@@ -231,6 +231,18 @@ export async function createPaperBook(fields, cover = null) {
 }
 
 /**
+ * Remember that a book has highlights now, so their tab stays
+ *
+ * @param {number} id the book id
+ */
+export function markHighlights(id) {
+	const book = booksById.value.get(id)
+	if (book) {
+		book.hasHighlights = true
+	}
+}
+
+/**
  * Add the EPUB file to a paper book
  *
  * @param {object} book the book
