@@ -61,10 +61,10 @@
 		<NcModal
 			v-if="expanded"
 			size="large"
-			:name="`${texts.label}: ${book.title}`"
+			:labelId="headingId"
 			@close="closeExpanded">
 			<div class="book-notes__expanded">
-				<h2 class="book-notes__expanded-heading">
+				<h2 :id="headingId" class="book-notes__expanded-heading">
 					{{ texts.label }} · {{ book.title }}
 				</h2>
 				<div ref="expandedElement" class="book-notes__wysiwyg book-notes__wysiwyg--expanded" />
@@ -180,6 +180,7 @@ export default {
 			expanded: false,
 			timer: null,
 			hasTextEditor: textEditorFactory() !== null,
+			headingId: `book-notes-heading-${Math.random().toString(36).slice(2)}`,
 		}
 	},
 
