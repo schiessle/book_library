@@ -8,7 +8,7 @@ Your ebooks and paper books, organized right inside Nextcloud.
 
 Book library turns a folder in your Nextcloud into a book shelf: it shows your books with their covers, lets you sort them onto shelves, tag them, keep notes and track what you are reading. It handles EPUB files as well as the paper books you own or borrow. Your books stay ordinary files in your Nextcloud, so they sync to your devices, can be shared like any other file and are still there if you ever stop using the app.
 
-![The library overview with the books you are reading, your "Up next" list and the recently added books](screenshots/1-library.png)
+![The library overview with the books you are reading, your "Up next" list and the recently added books, among them a paper book](screenshots/1-library.png)
 
 ## Features
 
@@ -30,8 +30,10 @@ Book library turns a folder in your Nextcloud into a book shelf: it shows your b
 
 | | |
 |---|---|
-| ![Book details in the sidebar](screenshots/2-book-details.png) | ![The books you have read, best rated first](screenshots/3-read-best-rated.png) |
-| ![All authors from A to Z](screenshots/4-authors.png) | ![Rating a book after finishing it](screenshots/5-rate-the-book.png) |
+| ![A paper book with its details in the sidebar](screenshots/2-paper-book.png) | ![The highlights of a book, shown formatted](screenshots/3-highlights.png) |
+| ![Notes in the large editor of the Text app](screenshots/4-notes-editor.png) | ![Editing the details of a book, with the online search](screenshots/5-edit-details.png) |
+| ![The books you have read, best rated first](screenshots/6-read-best-rated.png) | ![All authors from A to Z](screenshots/7-authors.png) |
+| ![Rating a book after finishing it](screenshots/8-rate-the-book.png) | |
 
 ## How your books are stored
 
@@ -79,13 +81,19 @@ The search respects the `has_internet_connection` system setting and the proxy o
 
 ## Installation
 
-Place the app in the `apps` (or `custom_apps`) folder of your Nextcloud, build the frontend (see below) and enable it:
+The app is not in the Nextcloud app store yet. Install a release from GitHub:
 
-```bash
-occ app:enable book_library
-```
+1. Download `book_library-<version>.tar.gz` from the [releases](https://github.com/schiessle/book_library/releases). Optionally check it with the `.sha256` file next to it: `sha256sum -c book_library-<version>.tar.gz.sha256`
+2. Unpack it into the apps folder of your Nextcloud, usually `custom_apps`, and make it readable for the web server:
 
-The app will be available in the Nextcloud app store later.
+   ```bash
+   tar -xzf book_library-<version>.tar.gz -C /var/www/html/custom_apps
+   chown -R www-data:www-data /var/www/html/custom_apps/book_library
+   ```
+
+3. Enable it under Apps → Your apps, or with `occ app:enable book_library`
+
+To update, replace the `book_library` folder with the one of the new release and run `occ upgrade`, or open Nextcloud in the browser, which asks to update.
 
 ## Development
 
@@ -124,6 +132,20 @@ composer test:unit   # PHPUnit, see below
 The tests need a Nextcloud server: the app has to be in a folder next to the server's `apps` folder (for example `apps`, `custom_apps` or `dev_apps`) and the server's `tests/` folder has to be present. The integration tests use the database of that instance, but only touch rows of their own test users.
 
 The tests deliberately extend PHPUnit's `TestCase` and not the server's `\Test\TestCase`. The server's base class deletes everything in the data directory after each test class. That is fine on a throwaway instance like the one in CI, but deletes all user files on a development instance.
+
+### Releases
+
+`make appstore` builds the frontend and packs everything the app needs at runtime into `build/artifacts/book_library-<version>.tar.gz`, the format of the Nextcloud app store, with a SHA-256 checksum. Building the same commit twice gives the same archive. CI builds this archive for every change, installs it into a fresh Nextcloud and enables it.
+
+To publish a release:
+
+1. Change the version in `appinfo/info.xml` and `package.json` (run `npm install --package-lock-only` to update the lock file)
+2. Add a section for the version to `CHANGELOG.md`, like `## 1.1.0 – 2027-03-01`: it becomes the release notes
+3. Commit, then tag and push: `git tag -s v1.1.0 -m "Book library 1.1.0" && git push origin v1.1.0`
+
+The release workflow checks that the tag matches the version in `info.xml`, builds and tests the archive and publishes it as a GitHub release.
+
+Database changes after a release need a new migration in `lib/Migration/`; released migrations must not be changed.
 
 ### API
 

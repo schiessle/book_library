@@ -1,6 +1,6 @@
 {
   "name": "book_library",
-  "version": "0.1.9",
+  "version": "1.0.0",
   "private": true,
   "description": "Organize your EPUB books in Nextcloud",
   "license": "AGPL-3.0-or-later",

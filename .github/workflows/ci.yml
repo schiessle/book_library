@@ -86,6 +86,37 @@ jobs:
       - run: npm run stylelint
       - run: npm run build
 
+  release-archive:
+    name: Release archive installs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the app
+        uses: actions/checkout@v7
+        with:
+          path: app
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Build the release archive
+        working-directory: app
+        run: make appstore
+      - name: Check out the server
+        uses: actions/checkout@v7
+        with:
+          repository: nextcloud/server
+          ref: stable35
+          submodules: true
+          path: server
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: gd, zip, sqlite3, pdo_sqlite, intl
+          coverage: none
+      - name: Install Nextcloud and the app from the archive
+        run: app/.github/scripts/install-release.sh "$PWD/server" "$(ls "$PWD"/app/build/artifacts/*.tar.gz)"
+
   reuse:
     name: REUSE compliance
     runs-on: ubuntu-latest

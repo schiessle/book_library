@@ -34,7 +34,7 @@
 - Behalte im Blick, was du gerade **liest**, was du **gelesen** oder abgebrochen hast, und plane die Bücher, die du **als Nächstes** lesen möchtest
 - **Bewerte** die gelesenen Bücher mit einem bis fünf Sternen
 ]]></description>
-	<version>0.1.9</version>
+	<version>1.0.0</version>
 	<licence>agpl</licence>
 	<author mail="bjoern.schiessle@nextcloud.com">Bjoern Schiessle</author>
 	<namespace>BookLibrary</namespace>
@@ -44,10 +44,13 @@
 	<bugs>https://github.com/schiessle/book_library/issues</bugs>
 	<repository type="git">https://github.com/schiessle/book_library.git</repository>
 	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/1-library.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/2-book-details.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/3-read-best-rated.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/4-authors.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/5-rate-the-book.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/2-paper-book.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/3-highlights.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/4-notes-editor.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/5-edit-details.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/6-read-best-rated.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/7-authors.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/8-rate-the-book.png</screenshot>
 	<dependencies>
 		<php min-version="8.2"/>
 		<nextcloud min-version="32" max-version="36"/>
