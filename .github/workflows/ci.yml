@@ -20,7 +20,7 @@ jobs:
     name: PHP lint, coding standard, psalm and OpenAPI
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
@@ -45,14 +45,14 @@ jobs:
             php: '8.4'
     steps:
       - name: Check out the server
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           repository: nextcloud/server
           ref: ${{ matrix.server }}
           submodules: true
           path: server
       - name: Check out the app
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           path: server/apps/ebook_library
       - uses: shivammathur/setup-php@v2
@@ -76,7 +76,7 @@ jobs:
     name: ESLint, Stylelint and build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -90,5 +90,5 @@ jobs:
     name: REUSE compliance
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: fsfe/reuse-action@v5
+      - uses: actions/checkout@v7
+      - uses: fsfe/reuse-action@v6
