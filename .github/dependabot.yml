@@ -21,6 +21,16 @@ updates:
       # versions the app supports, so they are updated on purpose.
       - dependency-name: "@nextcloud/*"
         update-types: ["version-update:semver-major"]
+      # The Nextcloud build and lint configs pin the major versions of these
+      # tools, so they can only be updated together with those configs.
+      - dependency-name: "vite"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "stylelint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "stylelint-config-*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: composer
     directories:
