@@ -102,14 +102,17 @@ class EpubParser {
 	private function loadXml(string $xml): ?DOMDocument {
 		$previous = libxml_use_internal_errors(true);
 		try {
+			// The last attempt uses libxml's recovery mode. It is enabled with
+			// the property because LIBXML_RECOVER only exists since PHP 8.4.
 			$attempts = [
-				[$xml, LIBXML_NONET],
-				[preg_replace('/&(?!#?[a-zA-Z0-9]+;)/', '&amp;', $xml) ?? $xml, LIBXML_NONET],
-				[$xml, LIBXML_NONET | LIBXML_RECOVER],
+				[$xml, false],
+				[preg_replace('/&(?!#?[a-zA-Z0-9]+;)/', '&amp;', $xml) ?? $xml, false],
+				[$xml, true],
 			];
-			foreach ($attempts as [$content, $flags]) {
+			foreach ($attempts as [$content, $recover]) {
 				$dom = new DOMDocument();
-				if ($dom->loadXML($content, $flags)) {
+				$dom->recover = $recover;
+				if ($dom->loadXML($content, LIBXML_NONET)) {
 					return $dom;
 				}
 			}

@@ -24,6 +24,14 @@
 	<namespace>EbookLibrary</namespace>
 	<category>multimedia</category>
 	<category>organization</category>
+	<website>https://github.com/schiessle/ebook_library</website>
+	<bugs>https://github.com/schiessle/ebook_library/issues</bugs>
+	<repository type="git">https://github.com/schiessle/ebook_library.git</repository>
+	<screenshot>https://raw.githubusercontent.com/schiessle/ebook_library/main/screenshots/1-library.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/schiessle/ebook_library/main/screenshots/2-book-details.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/schiessle/ebook_library/main/screenshots/3-read-best-rated.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/schiessle/ebook_library/main/screenshots/4-authors.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/schiessle/ebook_library/main/screenshots/5-rate-the-book.png</screenshot>
 	<dependencies>
 		<php min-version="8.2"/>
 		<nextcloud min-version="32" max-version="36"/>
