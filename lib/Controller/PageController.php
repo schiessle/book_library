@@ -11,6 +11,7 @@ namespace OCA\BookLibrary\Controller;
 
 use OCA\BookLibrary\AppInfo\Application;
 use OCA\BookLibrary\Lookup\LookupService;
+use OCA\Text\Event\LoadEditor;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\FrontpageRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -18,6 +19,7 @@ use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
 use OCP\AppFramework\Http\Attribute\OpenAPI;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
+use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IRequest;
 use OCP\Util;
 
@@ -26,6 +28,7 @@ class PageController extends Controller {
 		IRequest $request,
 		private IInitialState $initialState,
 		private LookupService $lookup,
+		private IEventDispatcher $eventDispatcher,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -37,6 +40,10 @@ class PageController extends Controller {
 	public function index(): TemplateResponse {
 		Util::addScript(Application::APP_ID, Application::APP_ID . '-main');
 		Util::addStyle(Application::APP_ID, Application::APP_ID . '-main');
+		// the editor of the Text app for notes and highlights, if it is enabled
+		if (class_exists(LoadEditor::class)) {
+			$this->eventDispatcher->dispatchTyped(new LoadEditor());
+		}
 		$this->initialState->provideInitialState('lookup', [
 			'enabled' => $this->lookup->isEnabled(),
 			'sources' => array_values(array_map(fn ($source) => $source->name(), $this->lookup->sources())),

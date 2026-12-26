@@ -92,3 +92,13 @@ namespace Doctrine\DBAL\Schema {
 	class Column {
 	}
 }
+
+/*
+ * The Text app's event to load its editor, see PageController. The app is
+ * optional, so the class is checked with class_exists() before it is used.
+ */
+
+namespace OCA\Text\Event {
+	class LoadEditor extends \OCP\EventDispatcher\Event {
+	}
+}

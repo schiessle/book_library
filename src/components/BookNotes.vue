@@ -5,9 +5,10 @@
 <template>
 	<div class="book-notes">
 		<NcLoadingIcon v-if="loading" />
-		<template v-else-if="showRendered">
+
+		<template v-else-if="!editing">
 			<div class="book-notes__toolbar">
-				<NcButton variant="secondary" @click="startEditing">
+				<NcButton variant="secondary" @click="editing = true">
 					<template #icon>
 						<PencilOutlineIcon :size="20" />
 					</template>
@@ -15,30 +16,69 @@
 				</NcButton>
 			</div>
 			<NcRichText
+				v-if="content.trim()"
 				class="book-notes__rendered"
 				:text="content"
 				useMarkdown
 				useExtendedMarkdown />
+			<p v-else class="book-notes__empty">
+				{{ texts.empty }}
+			</p>
 		</template>
+
 		<template v-else>
-			<div v-if="texts.rendered" class="book-notes__toolbar">
-				<NcButton variant="secondary" :disabled="content.trim() === ''" @click="stopEditing">
+			<div v-if="hasTextEditor" ref="editorElement" class="book-notes__wysiwyg" />
+			<NcTextArea
+				v-else
+				ref="textarea"
+				v-model="content"
+				:label="texts.label"
+				:placeholder="texts.placeholder"
+				resize="vertical"
+				class="book-notes__editor"
+				@update:modelValue="scheduleSave" />
+			<div class="book-notes__footer">
+				<span class="book-notes__status">{{ status }}</span>
+				<NcButton
+					v-if="hasTextEditor"
+					variant="tertiary"
+					:aria-label="t('Open in a larger editor')"
+					:title="t('Open in a larger editor')"
+					@click="expanded = true">
+					<template #icon>
+						<ArrowExpandIcon :size="20" />
+					</template>
+				</NcButton>
+				<NcButton variant="secondary" @click="stopEditing">
 					<template #icon>
 						<CheckIcon :size="20" />
 					</template>
 					{{ t('Done') }}
 				</NcButton>
 			</div>
-			<NcTextArea
-				ref="editor"
-				v-model="content"
-				:label="texts.label"
-				:placeholder="texts.placeholder"
-				:helperText="status"
-				resize="vertical"
-				class="book-notes__editor"
-				@update:modelValue="scheduleSave" />
 		</template>
+
+		<NcModal
+			v-if="expanded"
+			size="large"
+			:name="`${texts.label}: ${book.title}`"
+			@close="closeExpanded">
+			<div class="book-notes__expanded">
+				<h2 class="book-notes__expanded-heading">
+					{{ texts.label }} · {{ book.title }}
+				</h2>
+				<div ref="expandedElement" class="book-notes__wysiwyg book-notes__wysiwyg--expanded" />
+				<div class="book-notes__footer">
+					<span class="book-notes__status">{{ status }}</span>
+					<NcButton variant="primary" @click="closeExpanded">
+						<template #icon>
+							<ArrowCollapseIcon :size="20" />
+						</template>
+						{{ t('Back to the sidebar') }}
+					</NcButton>
+				</div>
+			</div>
+		</NcModal>
 	</div>
 </template>
 
@@ -46,11 +86,15 @@
 import { showError } from '@nextcloud/dialogs'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import NcModal from '@nextcloud/vue/components/NcModal'
 import NcRichText from '@nextcloud/vue/components/NcRichText'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
+import ArrowCollapseIcon from 'vue-material-design-icons/ArrowCollapse.vue'
+import ArrowExpandIcon from 'vue-material-design-icons/ArrowExpand.vue'
 import CheckIcon from 'vue-material-design-icons/Check.vue'
 import PencilOutlineIcon from 'vue-material-design-icons/PencilOutline.vue'
 import { t } from '../l10n.js'
+import logger from '../logger.js'
 import { errorMessage, fetchHighlights, fetchNotes, saveHighlights, saveNotes } from '../services/api.js'
 
 const SAVE_DELAY = 1000
@@ -59,38 +103,52 @@ const KINDS = {
 	notes: {
 		label: t('Notes'),
 		placeholder: t('Write down your thoughts, quotes or a summary …'),
+		empty: t('No notes yet.'),
 		saved: t('Saved as README.md in the book folder'),
 		loadError: t('Could not load the notes'),
 		saveError: t('Could not save the notes'),
 		fetch: fetchNotes,
 		save: saveNotes,
-		rendered: false,
 	},
 	highlights: {
 		label: t('Highlights'),
 		placeholder: t('Paste the highlights exported from your reading app, in Markdown …'),
+		empty: t('No highlights yet.'),
 		saved: t('Saved as highlights.md in the book folder'),
 		loadError: t('Could not load the highlights'),
 		saveError: t('Could not save the highlights'),
 		fetch: fetchHighlights,
 		save: saveHighlights,
-		// mostly read, so they are shown formatted
-		rendered: true,
 	},
 }
 
 /**
- * A Markdown file in the book folder, edited in a tab of the sidebar: the
- * notes (README.md) or the highlights (highlights.md). The files can also
- * be opened and edited with the Text app.
+ * The editor of the Text app, if it is enabled (see PageController)
+ *
+ * @return {((options: object) => Promise<object>)|null} OCA.Text.createMarkdownContentEditor
+ */
+function textEditorFactory() {
+	const factory = window.OCA?.Text?.createMarkdownContentEditor
+	return typeof factory === 'function' ? factory : null
+}
+
+/**
+ * A Markdown file in the book folder, shown formatted in a tab of the
+ * sidebar: the notes (README.md) or the highlights (highlights.md). It is
+ * edited with the editor of the Text app, in the sidebar or a large dialog,
+ * or in a plain text field if the Text app is not enabled. The files can
+ * also be opened and edited with the Text app.
  */
 export default {
 	name: 'BookNotes',
 
 	components: {
+		ArrowCollapseIcon,
+		ArrowExpandIcon,
 		CheckIcon,
 		NcButton,
 		NcLoadingIcon,
+		NcModal,
 		NcRichText,
 		NcTextArea,
 		PencilOutlineIcon,
@@ -119,17 +177,15 @@ export default {
 			saved: '',
 			saving: false,
 			editing: false,
+			expanded: false,
 			timer: null,
+			hasTextEditor: textEditorFactory() !== null,
 		}
 	},
 
 	computed: {
 		texts() {
 			return KINDS[this.kind]
-		},
-
-		showRendered() {
-			return this.texts.rendered && !this.editing
 		},
 
 		status() {
@@ -148,42 +204,111 @@ export default {
 			immediate: true,
 			async handler(id, oldId) {
 				if (oldId !== undefined) {
+					this.expanded = false
 					await this.saveNow(oldId)
 				}
 				this.load(id)
 			},
 		},
+
+		editing(editing) {
+			if (editing) {
+				this.$nextTick(() => this.hasTextEditor
+					? this.mountEditor('sidebar', 'editorElement')
+					: this.$refs.textarea?.focus())
+			} else {
+				this.destroyEditor('sidebar')
+			}
+		},
+
+		expanded(expanded) {
+			if (expanded) {
+				this.$nextTick(() => this.mountEditor('expanded', 'expandedElement'))
+			} else {
+				this.destroyEditor('expanded')
+			}
+		},
+	},
+
+	created() {
+		// editor instances are not reactive: Vue's proxies break their private fields
+		this.editors = {}
 	},
 
 	beforeUnmount() {
 		this.saveNow(this.book.id)
+		this.destroyEditor('sidebar')
+		this.destroyEditor('expanded')
 	},
 
 	methods: {
 		async load(id) {
 			this.loading = true
+			this.editing = false
 			try {
 				const content = await this.texts.fetch(id)
 				if (id === this.book.id) {
 					this.content = this.saved = content
-					// nothing to show yet, so start writing
-					this.editing = content.trim() === ''
 				}
 			} catch (error) {
 				showError(errorMessage(error, this.texts.loadError))
 			} finally {
 				this.loading = false
+				// nothing to show yet, so start writing
+				this.editing = this.content.trim() === ''
 			}
 		},
 
-		startEditing() {
-			this.editing = true
-			this.$nextTick(() => this.$refs.editor?.focus())
+		/**
+		 * @param {string} name sidebar or expanded
+		 * @param {string} ref the element to mount the editor in
+		 */
+		async mountEditor(name, ref) {
+			const element = this.$refs[ref]
+			const factory = textEditorFactory()
+			if (!element || !factory || this.editors[name]) {
+				return
+			}
+			try {
+				const editor = await factory({
+					el: element,
+					content: this.content,
+					autofocus: true,
+					onUpdate: ({ markdown }) => this.onEditorUpdate(markdown),
+				})
+				// closed while it was loading
+				if (this.$refs[ref] !== element) {
+					editor.destroy()
+					return
+				}
+				this.editors[name] = editor
+			} catch (error) {
+				logger.error('Could not load the editor of the Text app', { error })
+				this.hasTextEditor = false
+			}
+		},
+
+		destroyEditor(name) {
+			this.editors[name]?.destroy()
+			delete this.editors[name]
+		},
+
+		onEditorUpdate(markdown) {
+			if (markdown !== this.content) {
+				this.content = markdown
+				this.scheduleSave()
+			}
 		},
 
 		async stopEditing() {
 			await this.saveNow(this.book.id)
 			this.editing = false
+		},
+
+		closeExpanded() {
+			this.expanded = false
+			// the sidebar editor still has the content from before
+			this.editors.sidebar?.setContent(this.content)
 		},
 
 		scheduleSave() {
@@ -226,8 +351,69 @@ export default {
 	margin-bottom: calc(2 * var(--default-grid-baseline));
 }
 
+.book-notes__empty {
+	color: var(--color-text-maxcontrast);
+}
+
 .book-notes__editor :deep(textarea) {
 	min-height: 50vh;
+}
+
+.book-notes__wysiwyg {
+	min-height: 50vh;
+	overflow: hidden;
+	border: 1px solid var(--color-border-maxcontrast);
+	border-radius: var(--border-radius-large);
+}
+
+/*
+ * The menu bar of the Text editor has a backdrop filter, so the rounded
+ * corners of the border don't clip it and its background covers them.
+ */
+.book-notes__wysiwyg :deep(.text-menubar) {
+	border-start-start-radius: calc(var(--border-radius-large) - 1px);
+	border-start-end-radius: calc(var(--border-radius-large) - 1px);
+}
+
+/*
+ * The Text editor always shows an outline of the headings at its right
+ * edge, there is no option to turn it off. The sidebar is too narrow for
+ * it, it would cover the text; the large editor keeps it.
+ */
+.book-notes__wysiwyg:not(.book-notes__wysiwyg--expanded) :deep(.editor__toc-container) {
+	display: none;
+}
+
+.book-notes__wysiwyg--expanded {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: auto;
+}
+
+.book-notes__footer {
+	display: flex;
+	align-items: center;
+	gap: var(--default-grid-baseline);
+	margin-top: var(--default-grid-baseline);
+}
+
+.book-notes__status {
+	margin-inline-end: auto;
+	color: var(--color-text-maxcontrast);
+}
+
+.book-notes__expanded {
+	display: flex;
+	flex-direction: column;
+	gap: calc(2 * var(--default-grid-baseline));
+	height: 80vh;
+	padding: calc(4 * var(--default-grid-baseline));
+	box-sizing: border-box;
+}
+
+.book-notes__expanded-heading {
+	margin: 0;
+	font-size: 1.2em;
 }
 
 /* quotes are the main content of highlights, so they get some room */
