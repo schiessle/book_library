@@ -13,7 +13,7 @@ declare(strict_types=1);
  * each test class, which is only acceptable on a throwaway instance.
  */
 
-use OCA\EbookLibrary\AppInfo\Application;
+use OCA\BookLibrary\AppInfo\Application;
 use OCP\App\IAppManager;
 use OCP\Server;
 

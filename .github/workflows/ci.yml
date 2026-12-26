@@ -54,22 +54,22 @@ jobs:
       - name: Check out the app
         uses: actions/checkout@v7
         with:
-          path: server/apps/ebook_library
+          path: server/apps/book_library
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
           extensions: gd, zip, sqlite3, pdo_sqlite, intl
           coverage: none
       - name: Install the app's dependencies
-        working-directory: server/apps/ebook_library
+        working-directory: server/apps/book_library
         run: composer install --no-interaction
       - name: Install Nextcloud
         working-directory: server
         run: |
           php occ maintenance:install --database=sqlite --admin-user=admin --admin-pass=admin
-          php occ app:enable ebook_library
+          php occ app:enable book_library
       - name: Run the tests
-        working-directory: server/apps/ebook_library
+        working-directory: server/apps/book_library
         run: composer test:unit
 
   frontend:

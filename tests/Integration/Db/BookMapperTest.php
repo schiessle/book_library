@@ -7,10 +7,10 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\EbookLibrary\Tests\Integration\Db;
+namespace OCA\BookLibrary\Tests\Integration\Db;
 
-use OCA\EbookLibrary\Db\Book;
-use OCA\EbookLibrary\Db\BookMapper;
+use OCA\BookLibrary\Db\Book;
+use OCA\BookLibrary\Db\BookMapper;
 use OCP\IDBConnection;
 use OCP\Server;
 use PHPUnit\Framework\Attributes\Group;
@@ -21,7 +21,7 @@ use PHPUnit\Framework\TestCase;
  */
 #[Group('DB')]
 class BookMapperTest extends TestCase {
-	private const USERS = ['ebooklib-test-alice', 'ebooklib-test-bob'];
+	private const USERS = ['booklib-test-alice', 'booklib-test-bob'];
 	// far above the file ids of a test instance
 	private const FILE_ID = 900_000_000;
 

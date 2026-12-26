@@ -7,9 +7,9 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\EbookLibrary\Tests\Unit\Db;
+namespace OCA\BookLibrary\Tests\Unit\Db;
 
-use OCA\EbookLibrary\Db\Book;
+use OCA\BookLibrary\Db\Book;
 use PHPUnit\Framework\TestCase;
 
 class BookTest extends TestCase {

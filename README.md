@@ -2,11 +2,11 @@
   - SPDX-FileCopyrightText: 2026 Bjoern Schiessle
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
-# Ebook library
+# Book library
 
 Your EPUB books, organized right inside Nextcloud.
 
-Ebook library turns a folder in your Nextcloud into a book shelf: it shows your books with their covers, lets you sort them onto shelves, tag them, keep notes and track what you are reading. Your books stay ordinary files in your Nextcloud, so they sync to your devices, can be shared like any other file and are still there if you ever stop using the app.
+Book library turns a folder in your Nextcloud into a book shelf: it shows your books with their covers, lets you sort them onto shelves, tag them, keep notes and track what you are reading. Your books stay ordinary files in your Nextcloud, so they sync to your devices, can be shared like any other file and are still there if you ever stop using the app.
 
 ![The library overview with the books you are reading, your "Up next" list and the recently added books](screenshots/1-library.png)
 
@@ -31,10 +31,10 @@ Ebook library turns a folder in your Nextcloud into a book shelf: it shows your 
 
 ## How your books are stored
 
-Your files are the source of truth. Everything lives in your library folder, `/ebooks` by default. You can choose another folder in the library settings.
+Your files are the source of truth. Everything lives in your library folder, `/books` by default. You can choose another folder in the library settings.
 
 ```
-ebooks/
+books/
 ├── Classics/                         ← a shelf
 │   └── Pride and Prejudice/          ← a book folder
 │       ├── pride-and-prejudice.epub
@@ -58,7 +58,7 @@ ebooks/
 Place the app in the `apps` (or `custom_apps`) folder of your Nextcloud, build the frontend (see below) and enable it:
 
 ```bash
-occ app:enable ebook_library
+occ app:enable book_library
 ```
 
 The app will be available in the Nextcloud app store later.
@@ -103,7 +103,7 @@ The tests deliberately extend PHPUnit's `TestCase` and not the server's `\Test\T
 
 ### API
 
-The app's frontend talks to an OCS API below `/ocs/v2.php/apps/ebook_library/api/v1/`. It is described in [`openapi.json`](openapi.json).
+The app's frontend talks to an OCS API below `/ocs/v2.php/apps/book_library/api/v1/`. It is described in [`openapi.json`](openapi.json).
 
 ### Code layout
 

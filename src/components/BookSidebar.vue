@@ -264,7 +264,7 @@ import { authors, authorsByKey, deleteBook, state, updateBook, updateReading, up
 
 const NO_SHELF = ''
 const MORE_LIMIT = 10
-const FILE_DETAILS_KEY = 'ebook_library.sidebar.fileDetails'
+const FILE_DETAILS_KEY = 'book_library.sidebar.fileDetails'
 
 /**
  *

@@ -7,10 +7,10 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\EbookLibrary\Listener;
+namespace OCA\BookLibrary\Listener;
 
-use OCA\EbookLibrary\Db\BookMapper;
-use OCA\EbookLibrary\Service\CoverService;
+use OCA\BookLibrary\Db\BookMapper;
+use OCA\BookLibrary\Service\CoverService;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
 use OCP\User\Events\UserDeletedEvent;

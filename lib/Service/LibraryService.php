@@ -7,12 +7,12 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\EbookLibrary\Service;
+namespace OCA\BookLibrary\Service;
 
-use OCA\EbookLibrary\AppInfo\Application;
-use OCA\EbookLibrary\Db\Book;
-use OCA\EbookLibrary\Db\BookMapper;
-use OCA\EbookLibrary\ResponseDefinitions;
+use OCA\BookLibrary\AppInfo\Application;
+use OCA\BookLibrary\Db\Book;
+use OCA\BookLibrary\Db\BookMapper;
+use OCA\BookLibrary\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Config\IUserConfig;
 use OCP\DB\Exception as DBException;
@@ -37,11 +37,11 @@ use Psr\Log\LoggerInterface;
  * can be kept next to the epub. The epub's file id is used as book id, as
  * it stays the same when the book is moved or renamed.
  *
- * @psalm-import-type EbookLibraryBook from ResponseDefinitions
- * @psalm-import-type EbookLibraryLibrary from ResponseDefinitions
+ * @psalm-import-type BookLibraryBook from ResponseDefinitions
+ * @psalm-import-type BookLibraryLibrary from ResponseDefinitions
  */
 class LibraryService {
-	public const DEFAULT_PATH = '/ebooks';
+	public const DEFAULT_PATH = '/books';
 	public const NOTES_FILE = 'README.md';
 	private const EPUB_MIME = 'application/epub+zip';
 	/** maximum number of books parsed in a single request */
@@ -110,7 +110,7 @@ class LibraryService {
 	 * Everything the frontend needs to render the library. This only reads:
 	 * books which are not indexed yet are returned with what is known from
 	 * the file system and counted as "pending", see indexLibrary().
-	 * @return EbookLibraryLibrary
+	 * @return BookLibraryLibrary
 	 */
 	public function getLibrary(IUser $user): array {
 		$root = $this->findLibraryFolder($user);
@@ -139,7 +139,7 @@ class LibraryService {
 	 * Extract the metadata of new and changed books, at most PARSE_BUDGET per
 	 * call, and remove books which disappeared from the library from the
 	 * index. The frontend calls this until nothing is pending any more.
-	 * @return EbookLibraryLibrary
+	 * @return BookLibraryLibrary
 	 */
 	public function indexLibrary(IUser $user): array {
 		$root = $this->findLibraryFolder($user);
@@ -169,7 +169,7 @@ class LibraryService {
 	 * Move EPUB files which are not in a book folder yet (directly in the
 	 * library or on a shelf) into a folder of their own. Only done when the
 	 * user asks for it, as it changes their files.
-	 * @return EbookLibraryLibrary
+	 * @return BookLibraryLibrary
 	 */
 	public function organizeLibrary(IUser $user): array {
 		$root = $this->findLibraryFolder($user);
@@ -189,7 +189,7 @@ class LibraryService {
 	 * @param list<array{entry: array{file: File, folder: Folder, shelf: ?string}, book: ?Book}> $books
 	 * @param string[] $shelves
 	 * @param list<array{file: File, shelf: ?string}> $loose
-	 * @return EbookLibraryLibrary
+	 * @return BookLibraryLibrary
 	 */
 	private function libraryResponse(IUser $user, array $books, array $shelves, array $loose, int $pending, int $removed): array {
 		$folderIds = array_map(fn ($b) => $b['entry']['folder']->getId(), $books);
@@ -237,7 +237,7 @@ class LibraryService {
 
 	/**
 	 * Import an uploaded epub into the library.
-	 * @return EbookLibraryBook
+	 * @return BookLibraryBook
 	 */
 	public function importBook(IUser $user, string $tmpPath, string $fileName, ?string $shelf): array {
 		$fileName = basename($fileName);
@@ -269,7 +269,7 @@ class LibraryService {
 	}
 
 	/**
-	 * @return EbookLibraryBook
+	 * @return BookLibraryBook
 	 */
 	public function getBook(IUser $user, int $fileId): array {
 		$root = $this->findLibraryFolder($user);
@@ -292,7 +292,7 @@ class LibraryService {
 	 * fails most likely (permissions, locks), the index is saved last.
 	 *
 	 * @param array{title?: ?string, authors?: string[], shelf?: ?string, tags?: string[], status?: string, finishedAt?: ?int, upNext?: bool, rating?: ?int} $data
-	 * @return EbookLibraryBook
+	 * @return BookLibraryBook
 	 */
 	public function updateBook(IUser $user, int $fileId, array $data): array {
 		$root = $this->getLibraryFolder($user);
@@ -761,7 +761,7 @@ class LibraryService {
 	}
 
 	/**
-	 * @return EbookLibraryBook
+	 * @return BookLibraryBook
 	 */
 	private function serialize(array $entry, ?Book $book, array $tags): array {
 		/** @var File $file */

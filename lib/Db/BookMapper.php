@@ -7,7 +7,7 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\EbookLibrary\Db;
+namespace OCA\BookLibrary\Db;
 
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\QBMapper;
@@ -19,7 +19,7 @@ use OCP\IDBConnection;
  */
 class BookMapper extends QBMapper {
 	public function __construct(IDBConnection $db) {
-		parent::__construct($db, 'ebooklib_books', Book::class);
+		parent::__construct($db, 'booklib_books', Book::class);
 	}
 
 	/**

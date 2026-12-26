@@ -5,12 +5,12 @@
 -->
 <info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 	xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
-	<id>ebook_library</id>
-	<name>Ebook library</name>
+	<id>book_library</id>
+	<name>Book library</name>
 	<summary>Organize your EPUB books on shelves, tag them and keep notes next to them</summary>
 	<description><![CDATA[Manage your ebooks right inside Nextcloud.
 
-- Every book lives in its own folder inside your library folder (default: `ebooks`), so you can keep notes, quotes or other files next to it
+- Every book lives in its own folder inside your library folder (default: `books`), so you can keep notes, quotes or other files next to it
 - Organize books on **shelves**: each shelf is a folder in your library
 - Apply **tags**. They are regular Nextcloud tags, so they show up in the Files app too
 - Title, authors and cover are read from the EPUB file. Browse your books by author, sorted by last name
@@ -21,25 +21,25 @@
 	<version>0.1.4</version>
 	<licence>agpl</licence>
 	<author mail="bjoern.schiessle@nextcloud.com">Bjoern Schiessle</author>
-	<namespace>EbookLibrary</namespace>
+	<namespace>BookLibrary</namespace>
 	<category>multimedia</category>
 	<category>organization</category>
-	<website>https://github.com/schiessle/ebook_library</website>
-	<bugs>https://github.com/schiessle/ebook_library/issues</bugs>
-	<repository type="git">https://github.com/schiessle/ebook_library.git</repository>
-	<screenshot>https://raw.githubusercontent.com/schiessle/ebook_library/main/screenshots/1-library.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/schiessle/ebook_library/main/screenshots/2-book-details.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/schiessle/ebook_library/main/screenshots/3-read-best-rated.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/schiessle/ebook_library/main/screenshots/4-authors.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/schiessle/ebook_library/main/screenshots/5-rate-the-book.png</screenshot>
+	<website>https://github.com/schiessle/book_library</website>
+	<bugs>https://github.com/schiessle/book_library/issues</bugs>
+	<repository type="git">https://github.com/schiessle/book_library.git</repository>
+	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/1-library.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/2-book-details.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/3-read-best-rated.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/4-authors.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/5-rate-the-book.png</screenshot>
 	<dependencies>
 		<php min-version="8.2"/>
 		<nextcloud min-version="32" max-version="36"/>
 	</dependencies>
 	<navigations>
 		<navigation>
-			<name>Ebooks</name>
-			<route>ebook_library.page.index</route>
+			<name>Books</name>
+			<route>book_library.page.index</route>
 			<icon>app.svg</icon>
 		</navigation>
 	</navigations>

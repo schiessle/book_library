@@ -6,6 +6,6 @@
 import { getLoggerBuilder } from '@nextcloud/logger'
 
 export default getLoggerBuilder()
-	.setApp('ebook_library')
+	.setApp('book_library')
 	.detectUser()
 	.build()

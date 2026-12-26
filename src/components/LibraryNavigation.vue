@@ -3,7 +3,7 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<NcAppNavigation :aria-label="t('Ebook library')">
+	<NcAppNavigation :aria-label="t('Book library')">
 		<template #list>
 			<NcAppNavigationNew :text="t('Add books')" @click="$emit('upload')">
 				<template #icon>

@@ -7,7 +7,7 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\EbookLibrary\Migration;
+namespace OCA\BookLibrary\Migration;
 
 use Closure;
 use OCP\DB\ISchemaWrapper;
@@ -26,11 +26,11 @@ class Version1000Date20261224000000 extends SimpleMigrationStep {
 		/** @var ISchemaWrapper $schema */
 		$schema = $schemaClosure();
 
-		if ($schema->hasTable('ebooklib_books')) {
+		if ($schema->hasTable('booklib_books')) {
 			return null;
 		}
 
-		$table = $schema->createTable('ebooklib_books');
+		$table = $schema->createTable('booklib_books');
 		$table->addColumn('id', Types::BIGINT, ['autoincrement' => true, 'notnull' => true, 'unsigned' => true]);
 		$table->addColumn('user_id', Types::STRING, ['notnull' => true, 'length' => 64]);
 		$table->addColumn('file_id', Types::BIGINT, ['notnull' => true, 'unsigned' => true]);
@@ -53,7 +53,7 @@ class Version1000Date20261224000000 extends SimpleMigrationStep {
 		// 1 to 5 stars, null if not rated
 		$table->addColumn('rating', Types::SMALLINT, ['notnull' => false]);
 		$table->setPrimaryKey(['id']);
-		$table->addUniqueIndex(['user_id', 'file_id'], 'ebooklib_user_file');
+		$table->addUniqueIndex(['user_id', 'file_id'], 'booklib_user_file');
 		return $schema;
 	}
 }

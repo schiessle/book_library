@@ -7,7 +7,7 @@ import { getCurrentUser } from '@nextcloud/auth'
 import axios from '@nextcloud/axios'
 import { generateOcsUrl, generateRemoteUrl, generateUrl } from '@nextcloud/router'
 
-const url = (path) => generateOcsUrl('/apps/ebook_library/api/v1' + path)
+const url = (path) => generateOcsUrl('/apps/book_library/api/v1' + path)
 const config = { headers: { 'OCS-APIRequest': 'true' } }
 const data = (response) => response.data.ocs.data
 
@@ -54,7 +54,7 @@ export const deleteShelf = async (name) => axios.delete(url('/shelves'), { ...co
 
 export const saveSettings = async (libraryPath) => data(await axios.put(url('/settings'), { libraryPath }, config))
 
-export const coverUrl = (book) => generateUrl('/apps/ebook_library/cover/{id}?v={v}', { id: book.id, v: book.coverVersion })
+export const coverUrl = (book) => generateUrl('/apps/book_library/cover/{id}?v={v}', { id: book.id, v: book.coverVersion })
 
 const encodePath = (path) => path.split('/').map(encodeURIComponent).join('/')
 

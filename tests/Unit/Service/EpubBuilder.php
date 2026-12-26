@@ -7,7 +7,7 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\EbookLibrary\Tests\Unit\Service;
+namespace OCA\BookLibrary\Tests\Unit\Service;
 
 /**
  * Writes small EPUB files for the tests

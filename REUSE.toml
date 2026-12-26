@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Bjoern Schiessle
 # SPDX-License-Identifier: AGPL-3.0-or-later
 version = 1
-SPDX-PackageName = "ebook_library"
+SPDX-PackageName = "book_library"
 SPDX-PackageSupplier = "Bjoern Schiessle"
 
 # configuration, lock files and generated files which can't carry a header

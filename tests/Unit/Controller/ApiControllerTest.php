@@ -7,11 +7,11 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\EbookLibrary\Tests\Unit\Controller;
+namespace OCA\BookLibrary\Tests\Unit\Controller;
 
-use OCA\EbookLibrary\Controller\ApiController;
-use OCA\EbookLibrary\Service\LibraryException;
-use OCA\EbookLibrary\Service\LibraryService;
+use OCA\BookLibrary\Controller\ApiController;
+use OCA\BookLibrary\Service\LibraryException;
+use OCA\BookLibrary\Service\LibraryService;
 use OCP\AppFramework\Http;
 use OCP\Files\NotPermittedException;
 use OCP\IL10N;
@@ -61,7 +61,7 @@ class ApiControllerTest extends TestCase {
 		return [
 			'not found' => [new LibraryException('Book not found', Http::STATUS_NOT_FOUND), Http::STATUS_NOT_FOUND, 'Book not found'],
 			'invalid' => [new LibraryException('Invalid shelf name'), Http::STATUS_BAD_REQUEST, 'Invalid shelf name'],
-			'locked' => [new LockedException('/alice/files/ebooks'), Http::STATUS_LOCKED, 'The file is currently in use, please try again'],
+			'locked' => [new LockedException('/alice/files/books'), Http::STATUS_LOCKED, 'The file is currently in use, please try again'],
 			'not permitted' => [new NotPermittedException('read only'), Http::STATUS_FORBIDDEN, 'You do not have permission to change this'],
 		];
 	}

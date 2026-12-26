@@ -1,5 +1,5 @@
 {
-	"name": "bjoern-schiessle/ebook_library",
+	"name": "bjoern-schiessle/book_library",
 	"description": "Organize your EPUB books in Nextcloud",
 	"type": "project",
 	"license": "AGPL-3.0-or-later",
@@ -17,12 +17,12 @@
 	},
 	"autoload": {
 		"psr-4": {
-			"OCA\\EbookLibrary\\": "lib/"
+			"OCA\\BookLibrary\\": "lib/"
 		}
 	},
 	"autoload-dev": {
 		"psr-4": {
-			"OCA\\EbookLibrary\\Tests\\": "tests/"
+			"OCA\\BookLibrary\\Tests\\": "tests/"
 		}
 	},
 	"scripts": {
@@ -44,7 +44,7 @@
 		"allow-plugins": {
 			"bamarni/composer-bin-plugin": true
 		},
-		"autoloader-suffix": "EbookLibrary",
+		"autoloader-suffix": "BookLibrary",
 		"optimize-autoloader": true,
 		"sort-packages": true,
 		"platform": {

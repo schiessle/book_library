@@ -30,7 +30,7 @@
 						v-for="option in sortOptions"
 						:key="option.value"
 						v-model="sort"
-						name="ebook-library-sort"
+						name="book-library-sort"
 						:value="option.value">
 						{{ option.label }}
 					</NcActionRadio>
@@ -114,7 +114,7 @@ const STATUS_ROUTES = {
 const defaultSort = (route) => ({ recent: 'added', read: 'finished' })[route] ?? 'title'
 
 // The last chosen sort is remembered per kind of view (all shelves share one setting)
-const sortStorageKey = (route) => `ebook_library.sort.${route}`
+const sortStorageKey = (route) => `book_library.sort.${route}`
 
 /**
  * The sort order last chosen for this list

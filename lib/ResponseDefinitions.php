@@ -7,31 +7,31 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\EbookLibrary;
+namespace OCA\BookLibrary;
 
 /**
- * @psalm-type EbookLibraryAuthor = array{
+ * @psalm-type BookLibraryAuthor = array{
  *     name: string,
  *     sortName: ?string,
  * }
  *
- * @psalm-type EbookLibraryTag = array{
+ * @psalm-type BookLibraryTag = array{
  *     id: string,
  *     name: string,
  * }
  *
- * @psalm-type EbookLibraryUsedTag = array{
+ * @psalm-type BookLibraryUsedTag = array{
  *     id: string,
  *     name: string,
  *     count: int,
  * }
  *
- * @psalm-type EbookLibraryShelf = array{
+ * @psalm-type BookLibraryShelf = array{
  *     name: string,
  *     count: int,
  * }
  *
- * @psalm-type EbookLibraryBook = array{
+ * @psalm-type BookLibraryBook = array{
  *     id: int,
  *     folderId: int,
  *     fileName: string,
@@ -41,7 +41,7 @@ namespace OCA\EbookLibrary;
  *     shelf: ?string,
  *     title: string,
  *     author: ?string,
- *     authors: list<EbookLibraryAuthor>,
+ *     authors: list<BookLibraryAuthor>,
  *     language: ?string,
  *     publisher: ?string,
  *     published: ?string,
@@ -54,26 +54,26 @@ namespace OCA\EbookLibrary;
  *     finishedAt: ?int,
  *     upNext: ?int,
  *     rating: ?int,
- *     tags: list<EbookLibraryTag>,
+ *     tags: list<BookLibraryTag>,
  * }
  *
- * @psalm-type EbookLibraryLooseFile = array{
+ * @psalm-type BookLibraryLooseFile = array{
  *     name: string,
  *     path: string,
  * }
  *
- * @psalm-type EbookLibraryLibrary = array{
+ * @psalm-type BookLibraryLibrary = array{
  *     libraryPath: string,
- *     books: list<EbookLibraryBook>,
- *     shelves: list<EbookLibraryShelf>,
- *     tags: list<EbookLibraryUsedTag>,
- *     availableTags: list<EbookLibraryTag>,
+ *     books: list<BookLibraryBook>,
+ *     shelves: list<BookLibraryShelf>,
+ *     tags: list<BookLibraryUsedTag>,
+ *     availableTags: list<BookLibraryTag>,
  *     pending: int,
  *     removed: int,
- *     looseFiles: list<EbookLibraryLooseFile>,
+ *     looseFiles: list<BookLibraryLooseFile>,
  * }
  *
- * @psalm-type EbookLibraryError = array{
+ * @psalm-type BookLibraryError = array{
  *     message: string,
  * }
  */

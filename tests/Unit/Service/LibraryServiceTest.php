@@ -7,15 +7,15 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\EbookLibrary\Tests\Unit\Service;
+namespace OCA\BookLibrary\Tests\Unit\Service;
 
-use OCA\EbookLibrary\Db\Book;
-use OCA\EbookLibrary\Db\BookMapper;
-use OCA\EbookLibrary\Service\CoverService;
-use OCA\EbookLibrary\Service\EpubParser;
-use OCA\EbookLibrary\Service\LibraryException;
-use OCA\EbookLibrary\Service\LibraryService;
-use OCA\EbookLibrary\Service\TagService;
+use OCA\BookLibrary\Db\Book;
+use OCA\BookLibrary\Db\BookMapper;
+use OCA\BookLibrary\Service\CoverService;
+use OCA\BookLibrary\Service\EpubParser;
+use OCA\BookLibrary\Service\LibraryException;
+use OCA\BookLibrary\Service\LibraryService;
+use OCA\BookLibrary\Service\TagService;
 use OCP\Config\IUserConfig;
 use OCP\Files\File;
 use OCP\Files\Folder;
@@ -30,7 +30,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 class LibraryServiceTest extends TestCase {
-	private const ROOT = '/alice/files/ebooks';
+	private const ROOT = '/alice/files/books';
 
 	private BookMapper&MockObject $mapper;
 	private TagService&MockObject $tags;
@@ -48,7 +48,7 @@ class LibraryServiceTest extends TestCase {
 		$userConfig->method('getValueString')->willReturnArgument(3); // the default path
 		$this->root = $this->folder(self::ROOT);
 		$userFolder = $this->createMock(Folder::class);
-		$userFolder->method('get')->with('/ebooks')->willReturn($this->root);
+		$userFolder->method('get')->with('/books')->willReturn($this->root);
 		$rootFolder = $this->createMock(IRootFolder::class);
 		$rootFolder->method('getUserFolder')->with('alice')->willReturn($userFolder);
 
@@ -204,7 +204,7 @@ class LibraryServiceTest extends TestCase {
 
 		$books = array_column($library['books'], 'shelf', 'fileName');
 		$this->assertSame(['dune.epub' => 'Science Fiction', 'emma.epub' => null], $books);
-		$this->assertSame(['/ebooks/Science Fiction/loose.epub', '/ebooks/root.epub'], array_column($library['looseFiles'], 'path'));
+		$this->assertSame(['/books/Science Fiction/loose.epub', '/books/root.epub'], array_column($library['looseFiles'], 'path'));
 		$this->assertSame([['name' => 'Empty shelf', 'count' => 0], ['name' => 'Science Fiction', 'count' => 1]], $library['shelves']);
 		// not indexed yet, so the folder name is used as title
 		$this->assertSame(2, $library['pending']);

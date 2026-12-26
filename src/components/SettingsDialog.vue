@@ -5,7 +5,7 @@
 <template>
 	<NcAppSettingsDialog
 		:open="open"
-		:name="t('Ebook library settings')"
+		:name="t('Book library settings')"
 		:showNavigation="false"
 		@update:open="$emit('update:open', $event)">
 		<NcAppSettingsSection id="library-folder" :name="t('Library folder')">

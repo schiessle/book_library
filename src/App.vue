@@ -3,10 +3,10 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<NcContent appName="ebook_library">
+	<NcContent appName="book_library">
 		<LibraryNavigation @upload="openUploadPicker" />
 
-		<NcAppContent :pageHeading="t('Ebooks')">
+		<NcAppContent :pageHeading="t('Books')">
 			<div
 				class="library-content"
 				@dragover.prevent="onDragOver"

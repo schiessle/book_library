@@ -1,5 +1,5 @@
 {
-  "name": "ebook_library",
+  "name": "book_library",
   "version": "0.1.4",
   "private": true,
   "description": "Organize your EPUB books in Nextcloud",

@@ -5,7 +5,7 @@
 
 import { translate, translatePlural } from '@nextcloud/l10n'
 
-export const APP_ID = 'ebook_library'
+export const APP_ID = 'book_library'
 
 /*
  * Translations are only shown as text (Vue templates, attributes, toasts), which

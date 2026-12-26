@@ -12,4 +12,4 @@ const app = createApp(App)
 app.config.globalProperties.t = t
 app.config.globalProperties.n = n
 app.use(router)
-app.mount('#ebook-library')
+app.mount('#book-library')

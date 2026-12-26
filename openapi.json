@@ -1,7 +1,7 @@
 {
     "openapi": "3.0.3",
     "info": {
-        "title": "ebook_library",
+        "title": "book_library",
         "version": "0.0.1",
         "description": "Organize your EPUB books on shelves, tag them and keep notes next to them",
         "license": {
@@ -332,7 +332,7 @@
         }
     },
     "paths": {
-        "/ocs/v2.php/apps/ebook_library/api/v1/library": {
+        "/ocs/v2.php/apps/book_library/api/v1/library": {
             "get": {
                 "operationId": "api-library",
                 "summary": "Get all books, shelves and tags of the library",
@@ -572,7 +572,7 @@
                 }
             }
         },
-        "/ocs/v2.php/apps/ebook_library/api/v1/library/index": {
+        "/ocs/v2.php/apps/book_library/api/v1/library/index": {
             "post": {
                 "operationId": "api-index-library",
                 "summary": "Index new and changed books",
@@ -812,7 +812,7 @@
                 }
             }
         },
-        "/ocs/v2.php/apps/ebook_library/api/v1/library/organize": {
+        "/ocs/v2.php/apps/book_library/api/v1/library/organize": {
             "post": {
                 "operationId": "api-organize-library",
                 "summary": "Move EPUB files which are not in a book folder yet into folders of their own",
@@ -1051,7 +1051,7 @@
                 }
             }
         },
-        "/ocs/v2.php/apps/ebook_library/api/v1/books": {
+        "/ocs/v2.php/apps/book_library/api/v1/books": {
             "post": {
                 "operationId": "api-upload",
                 "summary": "Upload a new book",
@@ -1309,7 +1309,7 @@
                 }
             }
         },
-        "/ocs/v2.php/apps/ebook_library/api/v1/books/{id}": {
+        "/ocs/v2.php/apps/book_library/api/v1/books/{id}": {
             "get": {
                 "operationId": "api-get-book",
                 "summary": "Get a book",
@@ -2051,7 +2051,7 @@
                 }
             }
         },
-        "/ocs/v2.php/apps/ebook_library/api/v1/books/{id}/notes": {
+        "/ocs/v2.php/apps/book_library/api/v1/books/{id}/notes": {
             "get": {
                 "operationId": "api-get-notes",
                 "summary": "Get the notes of a book",
@@ -2581,7 +2581,7 @@
                 }
             }
         },
-        "/ocs/v2.php/apps/ebook_library/api/v1/upnext": {
+        "/ocs/v2.php/apps/book_library/api/v1/upnext": {
             "put": {
                 "operationId": "api-reorder-up-next",
                 "summary": "Change the order of the \"Up next\" list",
@@ -2839,7 +2839,7 @@
                 }
             }
         },
-        "/ocs/v2.php/apps/ebook_library/api/v1/shelves": {
+        "/ocs/v2.php/apps/book_library/api/v1/shelves": {
             "post": {
                 "operationId": "api-create-shelf",
                 "summary": "Create a shelf",
@@ -3598,7 +3598,7 @@
                 }
             }
         },
-        "/ocs/v2.php/apps/ebook_library/api/v1/settings": {
+        "/ocs/v2.php/apps/book_library/api/v1/settings": {
             "put": {
                 "operationId": "api-set-settings",
                 "summary": "Change the library folder",

@@ -7,12 +7,12 @@ declare(strict_types=1);
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-namespace OCA\EbookLibrary\Controller;
+namespace OCA\BookLibrary\Controller;
 
-use OCA\EbookLibrary\AppInfo\Application;
-use OCA\EbookLibrary\ResponseDefinitions;
-use OCA\EbookLibrary\Service\LibraryException;
-use OCA\EbookLibrary\Service\LibraryService;
+use OCA\BookLibrary\AppInfo\Application;
+use OCA\BookLibrary\ResponseDefinitions;
+use OCA\BookLibrary\Service\LibraryException;
+use OCA\BookLibrary\Service\LibraryService;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -30,9 +30,9 @@ use Psr\Log\LoggerInterface;
  * The API used by the app's frontend. All endpoints work on the library of
  * the logged in user.
  *
- * @psalm-import-type EbookLibraryBook from ResponseDefinitions
- * @psalm-import-type EbookLibraryError from ResponseDefinitions
- * @psalm-import-type EbookLibraryLibrary from ResponseDefinitions
+ * @psalm-import-type BookLibraryBook from ResponseDefinitions
+ * @psalm-import-type BookLibraryError from ResponseDefinitions
+ * @psalm-import-type BookLibraryLibrary from ResponseDefinitions
  */
 class ApiController extends OCSController {
 	public function __construct(
@@ -53,7 +53,7 @@ class ApiController extends OCSController {
 	 * endpoint. EPUB files which are not in a book folder are returned in
 	 * "looseFiles", see the organize endpoint.
 	 *
-	 * @return DataResponse<Http::STATUS_OK, EbookLibraryLibrary, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 * @return DataResponse<Http::STATUS_OK, BookLibraryLibrary, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 200: The library
 	 * 400: The library path is not a folder
@@ -75,7 +75,7 @@ class ApiController extends OCSController {
 	 * removes deleted books from the index. Call it again while "pending"
 	 * is greater than 0.
 	 *
-	 * @return DataResponse<Http::STATUS_OK, EbookLibraryLibrary, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 * @return DataResponse<Http::STATUS_OK, BookLibraryLibrary, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 200: The library
 	 * 400: The library path is not a folder
@@ -93,7 +93,7 @@ class ApiController extends OCSController {
 	/**
 	 * Move EPUB files which are not in a book folder yet into folders of their own
 	 *
-	 * @return DataResponse<Http::STATUS_OK, EbookLibraryLibrary, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 * @return DataResponse<Http::STATUS_OK, BookLibraryLibrary, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 200: The library
 	 * 400: The library path is not a folder
@@ -114,7 +114,7 @@ class ApiController extends OCSController {
 	 * The EPUB file is sent as multipart form field "book".
 	 *
 	 * @param ?string $shelf Shelf to put the book on, none if empty
-	 * @return DataResponse<Http::STATUS_CREATED, EbookLibraryBook, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 * @return DataResponse<Http::STATUS_CREATED, BookLibraryBook, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 201: The book was added to the library
 	 * 400: No valid EPUB file was uploaded or the shelf name is invalid
@@ -144,7 +144,7 @@ class ApiController extends OCSController {
 	 * Get a book
 	 *
 	 * @param int $id File id of the EPUB file
-	 * @return DataResponse<Http::STATUS_OK, EbookLibraryBook, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 * @return DataResponse<Http::STATUS_OK, BookLibraryBook, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 200: The book
 	 * 400: Invalid input
@@ -169,7 +169,7 @@ class ApiController extends OCSController {
 	 * upNext (bool) and rating (1 to 5, empty for none, read books only).
 	 *
 	 * @param int $id File id of the EPUB file
-	 * @return DataResponse<Http::STATUS_OK, EbookLibraryBook, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 * @return DataResponse<Http::STATUS_OK, BookLibraryBook, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 200: The changed book
 	 * 400: Invalid input
@@ -190,7 +190,7 @@ class ApiController extends OCSController {
 	 * Move a book with its folder to the trash bin
 	 *
 	 * @param int $id File id of the EPUB file
-	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 200: The book was deleted
 	 * 400: Invalid input
@@ -214,7 +214,7 @@ class ApiController extends OCSController {
 	 * The notes are stored in a README.md next to the book.
 	 *
 	 * @param int $id File id of the EPUB file
-	 * @return DataResponse<Http::STATUS_OK, array{content: string}, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{content: string}, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 200: The notes, empty if there are none
 	 * 400: Invalid input
@@ -234,7 +234,7 @@ class ApiController extends OCSController {
 	 *
 	 * @param int $id File id of the EPUB file
 	 * @param string $content The notes in Markdown
-	 * @return DataResponse<Http::STATUS_OK, array{content: string}, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{content: string}, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 200: The notes were saved
 	 * 400: Invalid input
@@ -256,7 +256,7 @@ class ApiController extends OCSController {
 	 * Change the order of the "Up next" list
 	 *
 	 * @param list<int> $ids File ids of the books in the new order, books of the list which are missing are appended
-	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 200: The order was saved
 	 * 400: Invalid input
@@ -278,7 +278,7 @@ class ApiController extends OCSController {
 	 * Create a shelf
 	 *
 	 * @param string $name Name of the shelf, a folder with this name is created in the library
-	 * @return DataResponse<Http::STATUS_CREATED, list<empty>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 * @return DataResponse<Http::STATUS_CREATED, list<empty>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 201: The shelf was created
 	 * 400: Invalid name or a shelf or book with this name exists already
@@ -301,7 +301,7 @@ class ApiController extends OCSController {
 	 *
 	 * @param string $name Current name of the shelf
 	 * @param string $newName New name of the shelf
-	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 200: The shelf was renamed
 	 * 400: Invalid name or a shelf or book with this name exists already
@@ -323,7 +323,7 @@ class ApiController extends OCSController {
 	 * Delete an empty shelf
 	 *
 	 * @param string $name Name of the shelf
-	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 * @return DataResponse<Http::STATUS_OK, list<empty>, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 200: The shelf was deleted
 	 * 400: The shelf is not empty
@@ -345,7 +345,7 @@ class ApiController extends OCSController {
 	 * Change the library folder
 	 *
 	 * @param string $libraryPath Folder relative to the user's home, created if it doesn't exist
-	 * @return DataResponse<Http::STATUS_OK, array{libraryPath: string}, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 * @return DataResponse<Http::STATUS_OK, array{libraryPath: string}, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 200: The library folder was changed
 	 * 400: The path is the home folder or not a folder
@@ -371,7 +371,7 @@ class ApiController extends OCSController {
 	 * @template S of Http::STATUS_*
 	 * @param callable(IUser): T $callback
 	 * @param S $status status of a successful response
-	 * @return DataResponse<S, T, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, EbookLibraryError, array{}>
+	 * @return DataResponse<S, T, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 */
 	private function handle(callable $callback, int $status = Http::STATUS_OK): DataResponse {
 		try {
@@ -385,7 +385,7 @@ class ApiController extends OCSController {
 		} catch (NotPermittedException) {
 			return new DataResponse(['message' => $this->l10n->t('You do not have permission to change this')], Http::STATUS_FORBIDDEN);
 		} catch (\Throwable $e) {
-			$this->logger->error('Ebook library request failed: ' . $e->getMessage(), ['exception' => $e]);
+			$this->logger->error('Book library request failed: ' . $e->getMessage(), ['exception' => $e]);
 			return new DataResponse(['message' => $this->l10n->t('Something went wrong')], Http::STATUS_INTERNAL_SERVER_ERROR);
 		}
 	}
