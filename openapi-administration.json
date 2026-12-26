@@ -170,7 +170,7 @@
                         }
                     },
                     "403": {
-                        "description": "Only admins can see the settings",
+                        "description": "Only admins (and groups they delegated the setting to) can see the settings",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -398,7 +398,7 @@
                         }
                     },
                     "403": {
-                        "description": "Only admins can change the settings",
+                        "description": "Only admins (and groups they delegated the setting to) can change the settings",
                         "content": {
                             "application/json": {
                                 "schema": {

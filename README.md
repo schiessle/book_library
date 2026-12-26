@@ -56,7 +56,7 @@ books/
 
 ## Online search
 
-The search is off by default, because the catalogs see what is searched (titles, authors, ISBNs). They don't see who searches: the requests, and the downloads of the covers, come from the Nextcloud server. An admin turns the search on in the app's library settings, or with
+The search is off by default, because the catalogs see what is searched (titles, authors, ISBNs). They don't see who searches: the requests, and the downloads of the covers, come from the Nextcloud server. An admin turns the search on in the administration settings, section "Books", or with
 
 ```bash
 occ config:app:set book_library online_lookup --value=1 --type=boolean
@@ -64,7 +64,7 @@ occ config:app:set book_library online_lookup --value=1 --type=boolean
 
 - **Open Library** is a free catalog of the Internet Archive with books from all over the world.
 - **German National Library** (Deutsche Nationalbibliothek) catalogs all books published in German or in Germany, and translations from German.
-- **Google Books** knows the most books, but needs an API key: requests without one share a daily quota which is used up most of the time. Create a key in the Google Cloud console with the "Books API" enabled and enter it in the library settings.
+- **Google Books** knows the most books, but needs an API key: requests without one share a daily quota which is used up most of the time. Create a key in the Google Cloud console with the "Books API" enabled and enter it in the same settings section.
 
 The search respects the `has_internet_connection` system setting and the proxy of the instance. Results are cached for a day.
 

@@ -20,7 +20,7 @@
 - Keep track of what you are **reading**, what you have **read** or didn't finish, and line up the books you want to read **next**
 - **Rate** the books you have read with one to five stars
 ]]></description>
-	<version>0.1.7</version>
+	<version>0.1.8</version>
 	<licence>agpl</licence>
 	<author mail="bjoern.schiessle@nextcloud.com">Bjoern Schiessle</author>
 	<namespace>BookLibrary</namespace>
@@ -38,6 +38,10 @@
 		<php min-version="8.2"/>
 		<nextcloud min-version="32" max-version="36"/>
 	</dependencies>
+	<settings>
+		<admin>OCA\BookLibrary\Settings\Admin</admin>
+		<admin-section>OCA\BookLibrary\Settings\AdminSection</admin-section>
+	</settings>
 	<navigations>
 		<navigation>
 			<name>Books</name>

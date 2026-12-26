@@ -14,8 +14,10 @@ use OCA\BookLibrary\Lookup\BookCandidate;
 use OCA\BookLibrary\Lookup\LookupService;
 use OCA\BookLibrary\ResponseDefinitions;
 use OCA\BookLibrary\Service\LibraryException;
+use OCA\BookLibrary\Settings\Admin;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
+use OCP\AppFramework\Http\Attribute\AuthorizedAdminSetting;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
@@ -73,9 +75,10 @@ class LookupController extends OCSController {
 	 *
 	 * 200: The settings, the Google API key is not returned
 	 * 400: Not used
-	 * 403: Only admins can see the settings
+	 * 403: Only admins (and groups they delegated the setting to) can see the settings
 	 * 500: Unexpected error
 	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
 	#[ApiRoute(verb: 'GET', url: '/api/v1/settings/lookup')]
 	public function getSettings(): DataResponse {
 		return $this->handle(fn () => $this->settings());
@@ -90,9 +93,10 @@ class LookupController extends OCSController {
 	 *
 	 * 200: The settings were changed
 	 * 400: The API key is invalid
-	 * 403: Only admins can change the settings
+	 * 403: Only admins (and groups they delegated the setting to) can change the settings
 	 * 500: Unexpected error
 	 */
+	#[AuthorizedAdminSetting(settings: Admin::class)]
 	#[ApiRoute(verb: 'PUT', url: '/api/v1/settings/lookup')]
 	public function setSettings(bool $enabled, ?string $googleBooksKey = null): DataResponse {
 		return $this->handle(function () use ($enabled, $googleBooksKey) {

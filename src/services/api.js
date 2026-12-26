@@ -114,8 +114,6 @@ export async function fetchLookupCover(reference) {
 	return new File([response.data], `cover.${extension}`, { type })
 }
 
-export const fetchLookupSettings = async () => data(await axios.get(url('/settings/lookup'), config))
-
 /**
  * Change the settings of the online search (admins only)
  *
