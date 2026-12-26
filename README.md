@@ -25,6 +25,7 @@ Book library turns a folder in your Nextcloud into a book shelf: it shows your b
 - **Notes**: write notes about a book. They are shown formatted and edited with the editor of Nextcloud's Text app, in the sidebar or in a larger window. They are saved as a `README.md` next to the book, so you can also edit them in the Files app or the Text app
 - **Highlights**: keep the passages you highlighted while reading, for example exported from your reading app as Markdown. They are saved as `highlights.md` next to the book and shown formatted in their own tab, edited like the notes
 - **Search and sort**: filter every list by title or author and sort it by title, author, date added, date finished or rating. Every list remembers its sort order
+- **Languages**: English and German, in the informal (du) and the formal (Sie) variant, following the language setting of each user
 - **Drag and drop upload**: drop EPUB files onto the app to add them, directly onto the shelf you are looking at
 
 | | |

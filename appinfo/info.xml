@@ -7,7 +7,9 @@
 	xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
 	<id>book_library</id>
 	<name>Book library</name>
+	<name lang="de">Bücherei</name>
 	<summary>Organize your ebooks and paper books on shelves, track your reading and keep notes</summary>
+	<summary lang="de">E-Books und gedruckte Bücher in Regalen ordnen, das Lesen verfolgen und Notizen festhalten</summary>
 	<description><![CDATA[Manage your ebooks and paper books right inside Nextcloud.
 
 - Every book lives in its own folder inside your library folder (default: `books`), so you can keep notes, quotes or other files next to it
@@ -19,6 +21,18 @@
 - Notes are stored in a `README.md` next to the book, the passages you highlighted while reading in a `highlights.md`
 - Keep track of what you are **reading**, what you have **read** or didn't finish, and line up the books you want to read **next**
 - **Rate** the books you have read with one to five stars
+]]></description>
+	<description lang="de"><![CDATA[Verwalte deine E-Books und gedruckten Bücher direkt in Nextcloud.
+
+- Jedes Buch liegt in einem eigenen Ordner in deinem Bibliotheksordner (Standard: `books`), damit du Notizen, Zitate oder andere Dateien daneben aufbewahren kannst
+- Ordne Bücher in **Regalen**: Jedes Regal ist ein Ordner in deiner Bibliothek
+- Vergib **Schlagworte**. Es sind normale Nextcloud-Schlagworte, sie erscheinen also auch in der Dateien-App
+- Titel, Autoren, ISBN und Cover werden aus der EPUB-Datei gelesen. Durchsuche deine Bücher nach Autoren, sortiert nach Nachnamen
+- Füge die **gedruckten Bücher** hinzu, die du besitzt oder ausgeliehen hast, mit ihren Details und einem Foto des Covers, und ergänze die EPUB-Datei später, falls du das E-Book bekommst
+- Finde die Details und das Cover eines Buchs **online**, in Open Library, der Deutschen Nationalbibliothek und Google Books (von einem Admin eingeschaltet)
+- Notizen werden in einer `README.md` neben dem Buch gespeichert, die beim Lesen markierten Stellen in einer `highlights.md`
+- Behalte im Blick, was du gerade **liest**, was du **gelesen** oder abgebrochen hast, und plane die Bücher, die du **als Nächstes** lesen möchtest
+- **Bewerte** die gelesenen Bücher mit einem bis fünf Sternen
 ]]></description>
 	<version>0.1.9</version>
 	<licence>agpl</licence>

@@ -25,7 +25,7 @@ SPDX-FileCopyrightText = "2026 Bjoern Schiessle"
 SPDX-License-Identifier = "CC0-1.0"
 
 [[annotations]]
-path = ["img/**", "screenshots/**"]
+path = ["img/**", "screenshots/**", "l10n/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Bjoern Schiessle"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
