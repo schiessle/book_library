@@ -45,6 +45,27 @@ namespace OCA\BookLibrary;
  *     sources: array<string, string>,
  * }
  *
+ * @psalm-type BookLibraryHighlightField = array{
+ *     key: string,
+ *     label: string,
+ *     type: string,
+ *     required: bool,
+ *     hint: ?string,
+ * }
+ *
+ * @psalm-type BookLibraryHighlightProvider = array{
+ *     id: string,
+ *     name: string,
+ *     account: ?string,
+ *     fields: list<BookLibraryHighlightField>,
+ * }
+ *
+ * @psalm-type BookLibraryRemoteBook = array{
+ *     id: string,
+ *     title: string,
+ *     authors: list<string>,
+ * }
+ *
  * @psalm-type BookLibraryShelf = array{
  *     name: string,
  *     count: int,
@@ -93,6 +114,15 @@ namespace OCA\BookLibrary;
  *     pending: int,
  *     removed: int,
  *     looseFiles: list<BookLibraryLooseFile>,
+ * }
+ *
+ * @psalm-type BookLibraryHighlightSync = array{
+ *     status: 'synced'|'choose',
+ *     added: int,
+ *     total: int,
+ *     remoteTitle: ?string,
+ *     candidates: list<BookLibraryRemoteBook>,
+ *     book: ?BookLibraryBook,
  * }
  *
  * @psalm-type BookLibraryError = array{

@@ -83,6 +83,40 @@ export const saveNotes = async (id, content) => axios.put(url(`/books/${id}/note
 export const fetchHighlights = async (id) => data(await axios.get(url(`/books/${id}/highlights`), config)).content
 export const saveHighlights = async (id, content) => axios.put(url(`/books/${id}/highlights`), { content }, config)
 
+/**
+ * The highlight services, e.g. the PocketBook cloud, and the connected accounts
+ *
+ * @return {Promise<object[]>} the services
+ */
+export const fetchHighlightProviders = async () => data(await axios.get(url('/highlight-sync'), config)).providers
+
+/**
+ * Connect an account of a highlight service
+ *
+ * @param {string} provider id of the service
+ * @param {object} values values of the service's fields, e.g. email and password
+ * @return {Promise<object>} the service with the connected account
+ */
+export const connectHighlightProvider = async (provider, values) => data(await axios.post(url(`/highlight-sync/${encodeURIComponent(provider)}`), { values }, config))
+
+/**
+ * Disconnect the account of a highlight service
+ *
+ * @param {string} provider id of the service
+ * @return {Promise<object>} the service without account
+ */
+export const disconnectHighlightProvider = async (provider) => data(await axios.delete(url(`/highlight-sync/${encodeURIComponent(provider)}`), config))
+
+/**
+ * Import the new highlights of a book from a highlight service
+ *
+ * @param {number} id the book id
+ * @param {string} provider id of the service
+ * @param {string|null} remoteId the book in the service the user chose, null to find it
+ * @return {Promise<object>} status "synced" with the number added, or "choose" with the candidates
+ */
+export const syncHighlights = async (id, provider, remoteId = null) => data(await axios.post(url(`/books/${id}/highlights/sync`), { provider, remoteId }, config))
+
 export const createShelf = async (name) => axios.post(url('/shelves'), { name }, config)
 export const renameShelf = async (name, newName) => axios.put(url('/shelves'), { name, newName }, config)
 export const deleteShelf = async (name) => axios.delete(url('/shelves'), { ...config, params: { name } })

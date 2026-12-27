@@ -11,6 +11,7 @@ namespace OCA\BookLibrary\Tests\Unit\Service;
 
 use OCA\BookLibrary\Db\Book;
 use OCA\BookLibrary\Db\BookMapper;
+use OCA\BookLibrary\Db\HighlightLinkMapper;
 use OCA\BookLibrary\Service\CoverService;
 use OCA\BookLibrary\Service\EpubParser;
 use OCA\BookLibrary\Service\LibraryException;
@@ -69,6 +70,7 @@ class LibraryServiceTest extends TestCase {
 			$rootFolder,
 			$userConfig,
 			$this->mapper,
+			$this->createMock(HighlightLinkMapper::class),
 			new EpubParser(),
 			new OpfWriter(),
 			$this->createMock(CoverService::class),

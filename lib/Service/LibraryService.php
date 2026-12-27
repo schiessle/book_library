@@ -12,6 +12,7 @@ namespace OCA\BookLibrary\Service;
 use OCA\BookLibrary\AppInfo\Application;
 use OCA\BookLibrary\Db\Book;
 use OCA\BookLibrary\Db\BookMapper;
+use OCA\BookLibrary\Db\HighlightLinkMapper;
 use OCA\BookLibrary\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\Config\IUserConfig;
@@ -64,6 +65,7 @@ class LibraryService {
 		private IRootFolder $rootFolder,
 		private IUserConfig $userConfig,
 		private BookMapper $mapper,
+		private HighlightLinkMapper $highlightLinks,
 		private EpubParser $parser,
 		private OpfWriter $opfWriter,
 		private CoverService $covers,
@@ -641,7 +643,15 @@ class LibraryService {
 			$this->mapper->delete($this->mapper->findByFolderId($user->getUID(), $id));
 		} catch (DoesNotExistException) {
 		}
+		$this->highlightLinks->deleteByFolder($user->getUID(), $id);
 		$this->covers->deleteUnused([$id]);
+	}
+
+	/**
+	 * The EPUB file of a book, null for a paper book
+	 */
+	public function getEpubFile(IUser $user, int $id): ?File {
+		return $this->findEntry($this->getLibraryFolder($user), $id)->epub;
 	}
 
 	public function getNotes(IUser $user, int $id): string {

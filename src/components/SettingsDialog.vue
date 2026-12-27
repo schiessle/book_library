@@ -20,6 +20,18 @@
 				</NcButton>
 			</div>
 		</NcAppSettingsSection>
+		<NcAppSettingsSection
+			v-if="state.highlightProviders.length > 0"
+			id="highlight-sync"
+			:name="t('Highlight sync')">
+			<p class="settings-hint">
+				{{ t('Import the highlights and notes you made on your e-reader into the highlights of your books. Connect your account here, then use "Sync highlights" in the menu of a book.') }}
+			</p>
+			<HighlightServiceSettings
+				v-for="provider in state.highlightProviders"
+				:key="provider.id"
+				:provider="provider" />
+		</NcAppSettingsSection>
 	</NcAppSettingsDialog>
 </template>
 
@@ -29,6 +41,7 @@ import NcAppSettingsDialog from '@nextcloud/vue/components/NcAppSettingsDialog'
 import NcAppSettingsSection from '@nextcloud/vue/components/NcAppSettingsSection'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import FolderOutlineIcon from 'vue-material-design-icons/FolderOutline.vue'
+import HighlightServiceSettings from './HighlightServiceSettings.vue'
 import { t } from '../l10n.js'
 import logger from '../logger.js'
 import { setLibraryPath, state } from '../store.js'
@@ -38,6 +51,7 @@ export default {
 
 	components: {
 		FolderOutlineIcon,
+		HighlightServiceSettings,
 		NcAppSettingsDialog,
 		NcAppSettingsSection,
 		NcButton,

@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\BookLibrary\Controller;
 
 use OCA\BookLibrary\AppInfo\Application;
+use OCA\BookLibrary\Highlights\HighlightSyncService;
 use OCA\BookLibrary\Lookup\LookupService;
 use OCA\Text\Event\LoadEditor;
 use OCP\AppFramework\Controller;
@@ -21,6 +22,7 @@ use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IRequest;
+use OCP\IUserSession;
 use OCP\Util;
 
 class PageController extends Controller {
@@ -29,6 +31,8 @@ class PageController extends Controller {
 		private IInitialState $initialState,
 		private LookupService $lookup,
 		private IEventDispatcher $eventDispatcher,
+		private HighlightSyncService $highlightSync,
+		private IUserSession $userSession,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -48,6 +52,8 @@ class PageController extends Controller {
 			'enabled' => $this->lookup->isEnabled(),
 			'sources' => array_values(array_map(fn ($source) => $source->name(), $this->lookup->sources())),
 		]);
+		$user = $this->userSession->getUser();
+		$this->initialState->provideInitialState('highlightProviders', $user === null ? [] : $this->highlightSync->getProviders($user));
 		return new TemplateResponse(Application::APP_ID, 'main');
 	}
 }
