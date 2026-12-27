@@ -36,7 +36,7 @@
 ]]></description>
 	<version>1.1.0</version>
 	<licence>agpl</licence>
-	<author mail="bjoern.schiessle@nextcloud.com">Bjoern Schiessle</author>
+	<author mail="bjoern@schiessle.org">Bjoern Schiessle</author>
 	<namespace>BookLibrary</namespace>
 	<category>multimedia</category>
 	<category>organization</category>
