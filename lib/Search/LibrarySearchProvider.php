@@ -125,7 +125,7 @@ class LibrarySearchProvider implements IFilteringProvider {
 					$shelf,
 					$this->l10n->t('Shelf'),
 					$this->appUrl('shelf', $shelf),
-					$this->urlGenerator->imagePath('core', 'filetypes/folder.svg'),
+					$this->urlGenerator->imagePath(Application::APP_ID, 'shelf.svg'),
 				);
 			}
 		}
