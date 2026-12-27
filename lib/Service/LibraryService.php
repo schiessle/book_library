@@ -737,6 +737,47 @@ class LibraryService {
 		$folder->delete();
 	}
 
+	/**
+	 * Where a file or folder of the library is shown in the app, for "Show
+	 * in Books" in the Files app: the book whose folder it is or is in, else
+	 * the shelf it is on. Empty for the library folder itself and for
+	 * anything which is neither in a book folder nor on a shelf.
+	 *
+	 * @return array{book?: int, shelf?: string}
+	 */
+	public function locate(IUser $user, int $fileId): array {
+		try {
+			$root = $this->findLibraryFolder($user);
+		} catch (LibraryException) {
+			return [];
+		}
+		$node = $root?->getFirstNodeById($fileId);
+		if ($root === null || $node === null || $node->getId() === $root->getId()
+			|| !str_starts_with($node->getPath(), $root->getPath() . '/')) {
+			return [];
+		}
+		$parts = explode('/', substr($node->getPath(), strlen($root->getPath()) + 1));
+		if (array_filter($parts, fn ($p) => str_starts_with($p, '.')) !== []) {
+			return [];
+		}
+		// the folder of an unshelved book, or of a book on a shelf
+		foreach ([1, 2] as $depth) {
+			if (count($parts) < $depth || (count($parts) === $depth && !$node instanceof Folder)) {
+				break;
+			}
+			try {
+				$folder = $root->get(implode('/', array_slice($parts, 0, $depth)));
+				$entry = $this->findEntry($root, $folder->getId());
+				return array_filter(['book' => $entry->folder->getId(), 'shelf' => $entry->shelf], fn ($v) => $v !== null);
+			} catch (LibraryException|NotFoundException) {
+			}
+		}
+		if (count($parts) > 1 || $node instanceof Folder) {
+			return ['shelf' => $parts[0]];
+		}
+		return [];
+	}
+
 	public function hasBook(IUser $user, int $id): bool {
 		try {
 			$this->mapper->findByFolderId($user->getUID(), $id);
