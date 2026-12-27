@@ -102,3 +102,13 @@ namespace OCA\Text\Event {
 	class LoadEditor extends \OCP\EventDispatcher\Event {
 	}
 }
+
+/*
+ * The Files app's event to load the scripts of other apps, see
+ * LoadFilesScriptsListener.
+ */
+
+namespace OCA\Files\Event {
+	class LoadAdditionalScriptsEvent extends \OCP\EventDispatcher\Event {
+	}
+}

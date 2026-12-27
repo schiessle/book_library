@@ -9,7 +9,9 @@ declare(strict_types=1);
 
 namespace OCA\BookLibrary\AppInfo;
 
+use OCA\BookLibrary\Listener\LoadFilesScriptsListener;
 use OCA\BookLibrary\Listener\UserDeletedListener;
+use OCA\Files\Event\LoadAdditionalScriptsEvent;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
@@ -26,6 +28,7 @@ class Application extends App implements IBootstrap {
 	#[\Override]
 	public function register(IRegistrationContext $context): void {
 		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);
+		$context->registerEventListener(LoadAdditionalScriptsEvent::class, LoadFilesScriptsListener::class);
 	}
 
 	#[\Override]

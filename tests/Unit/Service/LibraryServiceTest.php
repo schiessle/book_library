@@ -23,6 +23,7 @@ use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IFilenameValidator;
 use OCP\Files\IRootFolder;
+use OCP\Files\NotFoundException;
 use OCP\IL10N;
 use OCP\ITempManager;
 use OCP\IUser;
@@ -450,5 +451,103 @@ class LibraryServiceTest extends TestCase {
 	public function testHomeFolderCanNotBeTheLibrary(): void {
 		$this->expectException(LibraryException::class);
 		$this->service->setLibraryPath($this->user, '//');
+	}
+
+	/**
+	 * A library with these files, the folders in between are created as well
+	 *
+	 * @param list<string> $files paths relative to the library
+	 * @return array<string, File|Folder> the nodes by path relative to the library
+	 */
+	private function library(array $files): array {
+		$nodes = ['' => $this->root];
+		$children = [];
+		$epubs = [];
+		foreach ($files as $path) {
+			$parts = explode('/', $path);
+			for ($i = 1; $i <= count($parts); $i++) {
+				$relative = implode('/', array_slice($parts, 0, $i));
+				if (isset($nodes[$relative])) {
+					continue;
+				}
+				if ($i < count($parts)) {
+					$nodes[$relative] = $this->folder(self::ROOT . '/' . $relative);
+				} else {
+					$file = $this->createMock(File::class);
+					$file->method('getId')->willReturn($this->nextId++);
+					$file->method('getPath')->willReturn(self::ROOT . '/' . $relative);
+					$file->method('getName')->willReturn(basename($relative));
+					$file->method('getMimetype')->willReturn(str_ends_with($relative, '.epub') ? 'application/epub+zip' : 'text/plain');
+					$nodes[$relative] = $file;
+					if (str_ends_with($relative, '.epub')) {
+						$epubs[] = $file;
+					}
+				}
+				$children[$i === 1 ? '' : implode('/', array_slice($parts, 0, $i - 1))][] = $nodes[$relative];
+			}
+		}
+		foreach ($nodes as $relative => $node) {
+			if ($node instanceof Folder) {
+				$node->method('getDirectoryListing')->willReturn($children[$relative] ?? []);
+				$node->method('searchByMime')->willReturn(array_values(array_filter(
+					$epubs,
+					fn (File $epub) => str_starts_with($epub->getPath(), $node->getPath() . '/'),
+				)));
+			}
+		}
+		$this->root->method('get')->willReturnCallback(fn (string $path) => $nodes[$path] ?? throw new NotFoundException());
+		$this->root->method('getFirstNodeById')->willReturnCallback(function (int $id) use ($nodes) {
+			foreach ($nodes as $node) {
+				if ($node->getId() === $id) {
+					return $node;
+				}
+			}
+			return null;
+		});
+		return $nodes;
+	}
+
+	public static function locations(): array {
+		return [
+			'library' => ['', []],
+			'unshelved book' => ['Emma', ['book' => 'Emma']],
+			'file of an unshelved book' => ['Emma/README.md', ['book' => 'Emma']],
+			'book on a shelf' => ['Classics/Persuasion', ['book' => 'Classics/Persuasion', 'shelf' => 'Classics']],
+			'epub of a book on a shelf' => ['Classics/Persuasion/persuasion.epub', ['book' => 'Classics/Persuasion', 'shelf' => 'Classics']],
+			'subfolder of a book' => ['Classics/Persuasion/notes/a.md', ['book' => 'Classics/Persuasion', 'shelf' => 'Classics']],
+			'shelf' => ['Classics', ['shelf' => 'Classics']],
+			'empty shelf' => ['Empty', ['shelf' => 'Empty']],
+			'loose epub on a shelf' => ['Classics/loose.epub', ['shelf' => 'Classics']],
+			'folder on a shelf which is no book' => ['Classics/Other', ['shelf' => 'Classics']],
+			'loose epub in the library' => ['loose.epub', []],
+			'hidden folder' => ['.hidden/Book/book.epub', []],
+		];
+	}
+
+	/**
+	 * @param array{book?: string, shelf?: string} $expected the book as path of its folder
+	 */
+	#[DataProvider('locations')]
+	public function testLocate(string $path, array $expected): void {
+		$nodes = $this->library([
+			'Emma/emma.epub',
+			'Emma/README.md',
+			'Classics/Persuasion/persuasion.epub',
+			'Classics/Persuasion/notes/a.md',
+			'Classics/loose.epub',
+			'Classics/Other/readme.txt',
+			'Empty/.keep',
+			'loose.epub',
+			'.hidden/Book/book.epub',
+		]);
+		if (isset($expected['book'])) {
+			$expected['book'] = $nodes[$expected['book']]->getId();
+		}
+		$this->assertSame($expected, $this->service->locate($this->user, $nodes[$path]->getId()));
+	}
+
+	public function testLocateOutsideOfTheLibrary(): void {
+		$this->library(['Emma/emma.epub']);
+		$this->assertSame([], $this->service->locate($this->user, 99999));
 	}
 }

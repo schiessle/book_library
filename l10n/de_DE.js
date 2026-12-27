@@ -219,6 +219,7 @@ OC.L10N.register(
     "Shelf not found": "Regal nicht gefunden",
     "Shelves": "Regale",
     "Show all": "Alle anzeigen",
+    "Show in Books": "In der Bücherei anzeigen",
     "Show in Files": "In Dateien anzeigen",
     "Size": "Größe",
     "Skip": "Überspringen",

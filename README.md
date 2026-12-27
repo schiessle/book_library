@@ -59,6 +59,7 @@ books/
 - `metadata.opf` is the metadata format of EPUB, the same file Calibre writes next to the books in its library. For ebooks it holds the details you changed. If it exists already, for example from Calibre, the app only changes the fields it shows and keeps everything else. A `cover.jpg`, `cover.png` or `cover.webp` in the book folder replaces the cover of the EPUB file.
 - You can add books in the app, or put EPUB files into the library with the Files app or the desktop client. When the app finds EPUB files which are not in a book folder yet, it shows them and moves them into a folder of their own when you ask it to.
 - Folders and files starting with a dot are ignored.
+- In the Files app, "Show in Books" in the menu of a file or folder of the library opens its book or shelf in the app. A book's "Show in files" goes the other way.
 - The metadata of the books is cached in the database. Your reading status, the "Up next" list and your ratings are only stored in the database.
 
 ## Online search
