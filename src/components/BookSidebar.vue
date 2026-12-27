@@ -387,9 +387,9 @@ export default {
 			return connectedHighlightProviders.value
 		},
 
-		/** the e-readers the book can be sent to; paper books have no file to send */
+		/** the e-readers the book can be sent to: only books with an EPUB file */
 		ereaders() {
-			return this.isPaper ? [] : state.ereaders.ereaders
+			return this.book.fileId ? state.ereaders.ereaders : []
 		},
 
 		isRead() {

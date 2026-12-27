@@ -21,16 +21,9 @@
 			<li v-for="ereader in state.ereaders.ereaders" :key="ereader.id" class="ereader-settings__item">
 				<TabletCellphoneIcon :size="20" />
 				<span class="ereader-settings__name">{{ ereader.name }}</span>
-				<span class="ereader-settings__email">{{ ereader.email }}</span>
-				<NcSelect
-					v-if="hasMailAccounts"
-					class="ereader-settings__sender"
-					:modelValue="senderOption(ereader.sender)"
-					:options="senderOptions"
-					:inputLabel="t('Send from')"
-					:clearable="false"
-					:disabled="busy"
-					@update:modelValue="option => changeSender(ereader, option)" />
+				<span class="ereader-settings__email">
+					{{ t('{email} via {sender}', { email: ereader.email, sender: senderAddress(ereader.sender) }) }}
+				</span>
 				<NcButton
 					variant="tertiary"
 					:aria-label="t('Remove {ereader}', { ereader: ereader.name })"
@@ -138,17 +131,11 @@ export default {
 
 		/**
 		 * @param {string} id the sender id, empty for Nextcloud
-		 * @return {object} the option, also for a mail account that was removed
+		 * @return {string} the address the books are sent from
 		 */
-		senderOption(id) {
-			return this.senderOptions.find((option) => option.id === id)
-				?? { id, label: t('Removed mail account') }
-		},
-
-		async changeSender(ereader, option) {
-			if (option && option.id !== ereader.sender) {
-				await this.save(state.ereaders.ereaders.map((e) => e.id === ereader.id ? { ...e, sender: option.id } : e))
-			}
+		senderAddress(id) {
+			return (state.ereaders.senders ?? []).find((sender) => sender.id === id)?.address
+				?? t('a removed mail account')
 		},
 
 		async remove(ereader) {
@@ -185,17 +172,8 @@ export default {
 
 .ereader-settings__item {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
 	gap: calc(2 * var(--default-grid-baseline));
-}
-
-.ereader-settings__item + .ereader-settings__item {
-	margin-top: calc(2 * var(--default-grid-baseline));
-}
-
-.ereader-settings__sender {
-	min-width: 260px;
 }
 
 .ereader-settings__name {
