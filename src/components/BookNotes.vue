@@ -20,6 +20,16 @@
 					</template>
 					{{ t('Sync from {service}', { service: provider.name }) }}
 				</NcButton>
+				<NcButton
+					v-if="content.trim()"
+					variant="tertiary"
+					:aria-label="t('Open in a larger view')"
+					:title="t('Open in a larger view')"
+					@click="openExpanded(true)">
+					<template #icon>
+						<ArrowExpandIcon :size="20" />
+					</template>
+				</NcButton>
 				<NcButton variant="secondary" @click="editing = true">
 					<template #icon>
 						<PencilOutlineIcon :size="20" />
@@ -56,7 +66,7 @@
 					variant="tertiary"
 					:aria-label="t('Open in a larger editor')"
 					:title="t('Open in a larger editor')"
-					@click="expanded = true">
+					@click="openExpanded(false)">
 					<template #icon>
 						<ArrowExpandIcon :size="20" />
 					</template>
@@ -79,14 +89,30 @@
 				<h2 :id="headingId" class="book-notes__expanded-heading">
 					{{ texts.label }} · {{ book.title }}
 				</h2>
-				<div ref="expandedElement" class="book-notes__wysiwyg book-notes__wysiwyg--expanded" />
+				<div
+					v-if="hasTextEditor"
+					ref="expandedElement"
+					class="book-notes__wysiwyg book-notes__wysiwyg--expanded"
+					:class="{ 'book-notes__wysiwyg--read-only': expandedReadOnly }" />
+				<NcRichText
+					v-else
+					class="book-notes__rendered book-notes__expanded-text"
+					:text="content"
+					useMarkdown
+					useExtendedMarkdown />
 				<div class="book-notes__footer">
-					<span class="book-notes__status">{{ status }}</span>
+					<span class="book-notes__status">{{ expandedReadOnly ? '' : status }}</span>
+					<NcButton v-if="expandedReadOnly" variant="secondary" @click="editExpanded">
+						<template #icon>
+							<PencilOutlineIcon :size="20" />
+						</template>
+						{{ t('Edit') }}
+					</NcButton>
 					<NcButton variant="primary" @click="closeExpanded">
 						<template #icon>
 							<ArrowCollapseIcon :size="20" />
 						</template>
-						{{ t('Back to the sidebar') }}
+						{{ editing ? t('Back to the sidebar') : t('Close') }}
 					</NcButton>
 				</div>
 			</div>
@@ -221,6 +247,8 @@ export default {
 			saving: false,
 			editing: false,
 			expanded: false,
+			/** the large view shows the text without editing it */
+			expandedReadOnly: false,
 			timer: null,
 			hasTextEditor: TEXT_EDITOR_EXPECTED,
 			headingId: `book-notes-heading-${Math.random().toString(36).slice(2)}`,
@@ -267,7 +295,7 @@ export default {
 
 		expanded(expanded) {
 			if (expanded) {
-				this.$nextTick(() => this.mountEditor('expanded', 'expandedElement'))
+				this.$nextTick(() => this.mountEditor('expanded', 'expandedElement', this.expandedReadOnly))
 			} else {
 				this.destroyEditor('expanded')
 			}
@@ -306,8 +334,9 @@ export default {
 		/**
 		 * @param {string} name sidebar or expanded
 		 * @param {string} ref the element to mount the editor in
+		 * @param {boolean} readOnly show the text without editing it
 		 */
-		async mountEditor(name, ref) {
+		async mountEditor(name, ref, readOnly = false) {
 			const element = this.$refs[ref]
 			if (!element || this.editors[name]) {
 				return
@@ -326,7 +355,8 @@ export default {
 				const editor = await factory({
 					el: element,
 					content: this.content,
-					autofocus: true,
+					readOnly,
+					autofocus: !readOnly,
 					onUpdate: ({ markdown }) => this.onEditorUpdate(markdown),
 				})
 				// closed while it was loading
@@ -358,7 +388,39 @@ export default {
 			this.editing = false
 		},
 
+		/**
+		 * @param {boolean} readOnly show the text without editing it, with a button to edit it
+		 */
+		openExpanded(readOnly) {
+			this.expandedReadOnly = readOnly
+			this.expanded = true
+		},
+
+		/**
+		 * Edit the text shown in the large view, without the Text app in the sidebar
+		 */
+		editExpanded() {
+			if (!this.hasTextEditor) {
+				this.expanded = false
+				this.editing = true
+				return
+			}
+			// the editor can't switch to editing once it is created; keep the
+			// position, the user wants to edit what they were reading
+			const element = this.$refs.expandedElement
+			const scrollTop = element.scrollTop
+			this.destroyEditor('expanded')
+			this.expandedReadOnly = false
+			this.$nextTick(async () => {
+				await this.mountEditor('expanded', 'expandedElement')
+				this.$nextTick(() => {
+					element.scrollTop = scrollTop
+				})
+			})
+		},
+
 		closeExpanded() {
+			this.saveNow(this.book.id)
 			this.expanded = false
 			// the sidebar editor still has the content from before
 			this.editors.sidebar?.setContent(this.content)
@@ -497,6 +559,13 @@ export default {
 	height: 80vh;
 	padding: calc(4 * var(--default-grid-baseline));
 	box-sizing: border-box;
+}
+
+/* without the Text app */
+.book-notes__expanded-text {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: auto;
 }
 
 .book-notes__expanded-heading {
