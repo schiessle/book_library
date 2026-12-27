@@ -37,7 +37,7 @@ Book library turns a folder in your Nextcloud into a book shelf: it shows your b
 | ![A paper book with its details in the sidebar](screenshots/2-paper-book.png) | ![The highlights of a book, shown formatted](screenshots/3-highlights.png) |
 | ![Notes in the large editor of the Text app](screenshots/4-notes-editor.png) | ![Editing the details of a book, with the online search](screenshots/5-edit-details.png) |
 | ![The books you have read, best rated first](screenshots/6-read-best-rated.png) | ![All authors from A to Z](screenshots/7-authors.png) |
-| ![Rating a book after finishing it](screenshots/8-rate-the-book.png) | |
+| ![Rating a book after finishing it](screenshots/8-rate-the-book.png) | ![The "Up next" and "Recently finished" widgets on the Nextcloud dashboard](screenshots/9-dashboard.png) |
 
 ## How your books are stored
 
