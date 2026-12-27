@@ -4,6 +4,10 @@ All notable changes to this app are documented in this file.
 
 ## Unreleased
 
+### E-readers
+
+- Send the EPUB of a book by email to your Kindle, PocketBook or any other e-reader with an email address. Add the e-readers in the library settings, and choose for each whether the books are sent from one of your accounts in the Mail app (e.g. the address of your e-reader account, which is approved already) or from the sender address of Nextcloud, which you approve on the e-reader
+
 ### Highlights
 
 - Highlight sync: import the highlights and notes made on a PocketBook e-reader or in the PocketBook app from the PocketBook cloud into the `highlights.md` of a book. Connect the account in the library settings, then sync a book from its menu or its "Highlights" tab. The book is found by its file, ISBN or title, or chosen from a list; each sync appends only new highlights, below a heading with the date. After deleting or emptying `highlights.md`, the next sync imports all highlights again

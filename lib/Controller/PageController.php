@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\BookLibrary\Controller;
 
 use OCA\BookLibrary\AppInfo\Application;
+use OCA\BookLibrary\Ereader\EreaderService;
 use OCA\BookLibrary\Highlights\HighlightSyncService;
 use OCA\BookLibrary\Lookup\LookupService;
 use OCA\Text\Event\LoadEditor;
@@ -33,6 +34,7 @@ class PageController extends Controller {
 		private IEventDispatcher $eventDispatcher,
 		private HighlightSyncService $highlightSync,
 		private IUserSession $userSession,
+		private EreaderService $ereaders,
 	) {
 		parent::__construct(Application::APP_ID, $request);
 	}
@@ -57,6 +59,7 @@ class PageController extends Controller {
 		]);
 		$user = $this->userSession->getUser();
 		$this->initialState->provideInitialState('highlightProviders', $user === null ? [] : $this->highlightSync->getProviders($user));
+		$this->initialState->provideInitialState('ereaders', $user === null ? ['ereaders' => [], 'sender' => ''] : $this->ereaders->getSettings($user));
 		return new TemplateResponse(Application::APP_ID, 'main');
 	}
 }

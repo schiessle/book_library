@@ -51,6 +51,16 @@
 				</template>
 				{{ t('Show in Files') }}
 			</NcActionLink>
+			<NcActionButton
+				v-for="ereader in ereaders"
+				:key="ereader.id"
+				closeAfterClick
+				@click="sendToEreader(book, ereader)">
+				<template #icon>
+					<SendOutlineIcon :size="20" />
+				</template>
+				{{ t('Send to {ereader}', { ereader: ereader.name }) }}
+			</NcActionButton>
 			<NcActionLink v-if="!isPaper" :href="download" :download="book.fileName">
 				<template #icon>
 					<DownloadIcon :size="20" />
@@ -276,6 +286,7 @@ import FormatQuoteCloseOutlineIcon from 'vue-material-design-icons/FormatQuoteCl
 import InformationOutlineIcon from 'vue-material-design-icons/InformationOutline.vue'
 import NoteTextOutlineIcon from 'vue-material-design-icons/NoteTextOutline.vue'
 import PencilOutlineIcon from 'vue-material-design-icons/PencilOutline.vue'
+import SendOutlineIcon from 'vue-material-design-icons/SendOutline.vue'
 import SyncIcon from 'vue-material-design-icons/Sync.vue'
 import AuthorLinks from './AuthorLinks.vue'
 import BookCover from './BookCover.vue'
@@ -289,7 +300,7 @@ import { t } from '../l10n.js'
 import { languageName } from '../languages.js'
 import { downloadUrl, filesAppUrl } from '../services/api.js'
 import { STATUS_READ, STATUS_UNREAD, STATUSES, statusInfo } from '../status.js'
-import { addEpub, authorsByKey, connectedHighlightProviders, deleteBook, markHighlights, state, syncHighlights, updateBook, updateReading, upNextBooks } from '../store.js'
+import { addEpub, authorsByKey, connectedHighlightProviders, deleteBook, markHighlights, sendToEreader, state, syncHighlights, updateBook, updateReading, upNextBooks } from '../store.js'
 
 const NO_SHELF = ''
 const MORE_LIMIT = 10
@@ -339,6 +350,7 @@ export default {
 		NoteTextOutlineIcon,
 		PencilOutlineIcon,
 		RemoteBookDialog,
+		SendOutlineIcon,
 		StarRating,
 		SyncIcon,
 	},
@@ -373,6 +385,11 @@ export default {
 	computed: {
 		syncProviders() {
 			return connectedHighlightProviders.value
+		},
+
+		/** the e-readers the book can be sent to: only books with an EPUB file */
+		ereaders() {
+			return this.book.fileId ? state.ereaders.ereaders : []
 		},
 
 		isRead() {
@@ -543,6 +560,7 @@ export default {
 		},
 
 		markHighlights,
+		sendToEreader,
 
 		addHighlights() {
 			this.addingHighlights = true

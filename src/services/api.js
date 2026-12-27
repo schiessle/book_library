@@ -117,6 +117,29 @@ export const disconnectHighlightProvider = async (provider) => data(await axios.
  */
 export const syncHighlights = async (id, provider, remoteId = null) => data(await axios.post(url(`/books/${id}/highlights/sync`), { provider, remoteId }, config))
 
+/**
+ * The user's e-readers and the address books are sent from
+ *
+ * @return {Promise<{ereaders: object[], sender: string}>}
+ */
+export const fetchEreaders = async () => data(await axios.get(url('/ereaders'), config))
+
+/**
+ * Replace the user's e-readers
+ *
+ * @param {object[]} ereaders all e-readers: id (for existing ones), name and email
+ * @return {Promise<{ereaders: object[], sender: string}>}
+ */
+export const saveEreaders = async (ereaders) => data(await axios.put(url('/ereaders'), { ereaders }, config))
+
+/**
+ * Send the EPUB file of a book to an e-reader by email
+ *
+ * @param {number} id the book id
+ * @param {string} ereader id of the e-reader
+ */
+export const sendToEreader = async (id, ereader) => data(await axios.post(url(`/books/${id}/send`), { ereader }, config))
+
 export const createShelf = async (name) => axios.post(url('/shelves'), { name }, config)
 export const renameShelf = async (name, newName) => axios.put(url('/shelves'), { name, newName }, config)
 export const deleteShelf = async (name) => axios.delete(url('/shelves'), { ...config, params: { name } })
