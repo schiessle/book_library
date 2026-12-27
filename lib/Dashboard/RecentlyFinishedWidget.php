@@ -18,8 +18,9 @@ use OCP\IURLGenerator;
 use OCP\IUserManager;
 
 /**
- * The books finished last. The subtitle says what is still missing, a
- * rating or notes, so the widget reminds of them while the book is fresh.
+ * The books finished last. The subtitle says what to add next, a rating,
+ * notes or highlights, so the widget reminds of them while the book is
+ * fresh.
  */
 class RecentlyFinishedWidget extends BookWidget {
 	public function __construct(
@@ -66,17 +67,31 @@ class RecentlyFinishedWidget extends BookWidget {
 		}
 		$items = [];
 		foreach ($this->books->findRecentlyFinished($userId, $limit) as $book) {
-			$rated = $book->getRating() !== null;
-			$notes = $this->library->hasNotes($user, $book->getFolderId());
-			$subtitle = match (true) {
-				!$rated && !$notes => $this->l10n->t('No rating and no notes yet'),
-				!$rated => $this->l10n->t('No rating yet'),
-				!$notes => $this->l10n->t('No notes yet'),
-				$book->getFinishedAt() !== null => $this->l10n->t('Finished on %s', [$this->dateFormatter->formatDate($book->getFinishedAt(), 'long')]),
-				default => $book->getAuthor() ?? '',
-			};
+			$files = $this->library->hasTextFiles($user, $book->getFolderId());
+			$subtitle = $this->missing(
+				$book->getRating() === null,
+				!$files['notes'],
+				// highlights are synced from e-readers, paper books have none
+				$book->getFileId() !== null && !$files['highlights'],
+			) ?? ($book->getFinishedAt() !== null
+				? $this->l10n->t('Finished on %s', [$this->dateFormatter->formatDate($book->getFinishedAt(), 'long')])
+				: $book->getAuthor() ?? '');
 			$items[] = $this->item($book, $subtitle);
 		}
 		return new WidgetItems($items, $this->l10n->t('No finished books yet'));
+	}
+
+	/**
+	 * The next thing to add to the book, null if nothing is missing: only
+	 * one, as the subtitle is short, and the next one shows up once it is
+	 * done
+	 */
+	private function missing(bool $rating, bool $notes, bool $highlights): ?string {
+		return match (true) {
+			$rating => $this->l10n->t('No rating yet'),
+			$notes => $this->l10n->t('No notes yet'),
+			$highlights => $this->l10n->t('No highlights yet'),
+			default => null,
+		};
 	}
 }

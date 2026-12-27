@@ -6,7 +6,7 @@ All notable changes to this app are documented in this file.
 
 ### Dashboard
 
-- Dashboard widgets: "Up next" shows the next books on your list, "Recently finished" the books you finished last and whether they have a rating and notes yet. A book opens in the app with its details
+- Dashboard widgets: "Up next" shows the next books on your list, "Recently finished" the books you finished last and what to add next: a rating, notes or highlights. A book opens in the app with its details
 
 ### Search
 

@@ -806,16 +806,29 @@ class LibraryService {
 	}
 
 	/**
-	 * Whether the book has notes, without reading the rest of the book folder
+	 * Whether the book has notes and highlights, without reading the rest
+	 * of the book folder
+	 *
+	 * @return array{notes: bool, highlights: bool}
 	 */
-	public function hasNotes(IUser $user, int $id): bool {
+	public function hasTextFiles(IUser $user, int $id): array {
+		$result = ['notes' => false, 'highlights' => false];
 		try {
 			$folder = $this->findLibraryFolder($user)?->getFirstNodeById($id);
-			$notes = $folder instanceof Folder ? $folder->get(self::NOTES_FILE) : null;
-			return $notes instanceof File && $notes->getSize() > 0;
-		} catch (LibraryException|NotFoundException) {
-			return false;
+		} catch (LibraryException) {
+			return $result;
 		}
+		if (!$folder instanceof Folder) {
+			return $result;
+		}
+		foreach (['notes' => self::NOTES_FILE, 'highlights' => self::HIGHLIGHTS_FILE] as $key => $name) {
+			try {
+				$file = $folder->get($name);
+				$result[$key] = $file instanceof File && $file->getSize() > 0;
+			} catch (NotFoundException) {
+			}
+		}
+		return $result;
 	}
 
 	public function hasBook(IUser $user, int $id): bool {

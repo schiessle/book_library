@@ -32,7 +32,7 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 # icons of Material Design Icons (https://pictogrammers.com/library/mdi/):
 # app.svg and app-dark.svg are "book-open-page-variant", shelf.svg is "bookshelf",
-# up-next.svg is "bookmark-outline" and finished.svg is "book-check-outline"
+# up-next.svg is "book-arrow-right-outline" and finished.svg is "book-check-outline"
 [[annotations]]
 path = ["img/app.svg", "img/app-dark.svg", "img/shelf.svg", "img/up-next.svg", "img/finished.svg"]
 precedence = "override"

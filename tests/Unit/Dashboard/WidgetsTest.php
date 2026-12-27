@@ -45,9 +45,10 @@ class WidgetsTest extends TestCase {
 		$this->urlGenerator->method('getAbsoluteURL')->willReturnCallback(fn (string $url) => 'https://cloud' . $url);
 	}
 
-	private function book(int $folderId, string $title, ?int $rating = null, bool $cover = false): Book {
+	private function book(int $folderId, string $title, ?int $rating = null, bool $cover = false, bool $paper = false): Book {
 		$book = new Book();
 		$book->setFolderId($folderId);
+		$book->setFileId($paper ? null : $folderId + 1000);
 		$book->setTitle($title);
 		$book->setAuthorList([['name' => 'Jane Austen', 'sortName' => null]]);
 		$book->setRating($rating);
@@ -83,21 +84,34 @@ class WidgetsTest extends TestCase {
 			$this->book(2, 'Persuasion', 4),
 			$this->book(3, 'Mansfield Park'),
 			$this->book(4, 'Pride and Prejudice', 5),
+			$this->book(5, 'Sense and Sensibility', 5),
+			$this->book(6, 'Northanger Abbey', 3),
+			$this->book(7, 'Lady Susan', 4, paper: true),
+			$this->book(8, 'Sanditon', paper: true),
 		]);
+		// book id => [notes, highlights]
+		$files = [1 => [false, false], 2 => [false, true], 3 => [true, true], 4 => [true, true], 5 => [true, false], 6 => [false, false], 7 => [true, false], 8 => [false, false]];
 		$user = $this->createMock(IUser::class);
 		$userManager = $this->createMock(IUserManager::class);
 		$userManager->method('get')->with('alice')->willReturn($user);
 		$library = $this->createMock(LibraryService::class);
-		$library->method('hasNotes')->willReturnCallback(fn (IUser $user, int $id) => in_array($id, [3, 4], true));
+		$library->method('hasTextFiles')->willReturnCallback(
+			fn (IUser $user, int $id) => ['notes' => $files[$id][0], 'highlights' => $files[$id][1]],
+		);
 		$dateFormatter = $this->createMock(IDateTimeFormatter::class);
 		$dateFormatter->method('formatDate')->with(1767225600, 'long')->willReturn('January 1, 2026');
 
 		$widget = new RecentlyFinishedWidget($this->l10n, $this->urlGenerator, $this->books, $library, $userManager, $dateFormatter);
 		$this->assertSame([
-			['Emma', 'No rating and no notes yet'],
+			['Emma', 'No rating yet'],
 			['Persuasion', 'No notes yet'],
 			['Mansfield Park', 'No rating yet'],
 			['Pride and Prejudice', 'Finished on January 1, 2026'],
+			['Sense and Sensibility', 'No highlights yet'],
+			['Northanger Abbey', 'No notes yet'],
+			// paper books have no highlights
+			['Lady Susan', 'Finished on January 1, 2026'],
+			['Sanditon', 'No rating yet'],
 		], $this->titles($widget->getItemsV2('alice')));
 	}
 
