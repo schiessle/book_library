@@ -29,7 +29,9 @@ use OCP\IUser;
  * highlights not imported before: into an empty highlights.md as they are,
  * otherwise below a heading with the name of the service and the date.
  * Highlights whose text is already in the file, e.g. imported by another
- * tool, are skipped as well.
+ * tool, are skipped as well. Highlights the user deleted from the file are
+ * not imported again, unless the whole file was deleted or emptied: then
+ * the next sync starts over.
  *
  * @psalm-import-type BookLibraryBook from ResponseDefinitions
  * @psalm-import-type BookLibraryHighlightProvider from ResponseDefinitions
@@ -130,9 +132,10 @@ class HighlightSyncService {
 			$link = $this->link($link, $userId, $bookId, $providerId, $remoteBook);
 		}
 
-		$imported = $link->getImportedIds();
-		$highlights = $provider->getHighlights($userId, $link->getRemoteId(), $imported);
 		$content = $this->library->getHighlights($user, $bookId);
+		// the user deleted or emptied highlights.md: start over
+		$imported = trim($content) === '' ? [] : $link->getImportedIds();
+		$highlights = $provider->getHighlights($userId, $link->getRemoteId(), $imported);
 		$new = $this->newHighlights($highlights, $imported, $content);
 		if ($new !== []) {
 			$this->library->setHighlights($user, $bookId, $this->append($content, $new, $provider->getName()));

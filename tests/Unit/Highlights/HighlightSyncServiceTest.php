@@ -156,6 +156,21 @@ class HighlightSyncServiceTest extends TestCase {
 		$this->assertSame(1, $result['total']);
 	}
 
+	public function testAllHighlightsAreImportedAgainIfTheFileWasDeleted(): void {
+		$this->existingLink(['a', 'b']);
+		$this->library->method('getHighlights')->willReturn("\n");
+		$this->provider->expects($this->once())->method('getHighlights')->with('jane', 'hash-1', [])->willReturn([
+			new Highlight('a', 'First'),
+			new Highlight('b', 'Second'),
+		]);
+
+		$result = $this->service->sync($this->user, self::BOOK_ID, 'pocketbook');
+
+		$this->assertSame(2, $result['added']);
+		$this->assertSame("> First\n\n> Second\n", $this->written);
+		$this->assertSame(['a', 'b'], $this->saved?->getImportedIds());
+	}
+
 	public function testABookWithoutHighlightsHasTotalZero(): void {
 		$this->existingLink([]);
 		$this->library->method('getHighlights')->willReturn('');
