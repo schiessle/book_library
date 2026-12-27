@@ -98,13 +98,62 @@
 					</NcRadioGroupButton>
 				</NcRadioGroup>
 
-				<NcDateTimePickerNative
-					v-if="isRead"
-					:modelValue="finishedDate"
-					type="date"
-					:label="t('Finished on')"
-					:max="today"
-					@update:modelValue="onFinishedChange" />
+				<div v-if="isRead" class="book-details__finished">
+					<span class="book-details__finished-label">{{ t('Finished') }}</span>
+					<form v-if="editingFinishDate" class="book-details__finished-form" @submit.prevent="saveFinishDate">
+						<NcDateTimePickerNative
+							v-model="pendingFinishDate"
+							type="date"
+							:label="t('Finished on')"
+							hideLabel
+							:max="today" />
+						<NcButton
+							type="submit"
+							variant="tertiary"
+							:disabled="!validPendingDate"
+							:aria-label="t('Save')"
+							:title="t('Save')">
+							<template #icon>
+								<CheckIcon :size="20" />
+							</template>
+						</NcButton>
+						<NcButton
+							variant="tertiary"
+							:aria-label="t('Cancel')"
+							:title="t('Cancel')"
+							@click="editingFinishDate = false">
+							<template #icon>
+								<CloseIcon :size="20" />
+							</template>
+						</NcButton>
+					</form>
+					<template v-else>
+						<span>{{ finishedLabel }}</span>
+						<NcActions :aria-label="t('Change the finish date')">
+							<template #icon>
+								<CalendarEditOutlineIcon :size="20" />
+							</template>
+							<NcActionButton v-if="!finishedToday" closeAfterClick @click="setFinishedAt(nowSeconds())">
+								<template #icon>
+									<CalendarTodayOutlineIcon :size="20" />
+								</template>
+								{{ t('Finished today') }}
+							</NcActionButton>
+							<NcActionButton closeAfterClick @click="editFinishDate">
+								<template #icon>
+									<CalendarEditOutlineIcon :size="20" />
+								</template>
+								{{ t('Choose a date …') }}
+							</NcActionButton>
+							<NcActionButton v-if="book.finishedAt" closeAfterClick @click="setFinishedAt(null)">
+								<template #icon>
+									<HistoryIcon :size="20" />
+								</template>
+								{{ t('Read earlier') }}
+							</NcActionButton>
+						</NcActions>
+					</template>
+				</div>
 
 				<div v-if="isRead" class="book-details__rating">
 					<span class="book-details__rating-label">{{ t('Your rating') }}</span>
@@ -265,6 +314,7 @@
 import { formatFileSize } from '@nextcloud/files'
 import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcActionLink from '@nextcloud/vue/components/NcActionLink'
+import NcActions from '@nextcloud/vue/components/NcActions'
 import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
 import NcAppSidebarTab from '@nextcloud/vue/components/NcAppSidebarTab'
 import NcButton from '@nextcloud/vue/components/NcButton'
@@ -276,6 +326,9 @@ import NcSelect from '@nextcloud/vue/components/NcSelect'
 import BookArrowUpOutlineIcon from 'vue-material-design-icons/BookArrowUpOutline.vue'
 import BookmarkIcon from 'vue-material-design-icons/Bookmark.vue'
 import BookmarkOutlineIcon from 'vue-material-design-icons/BookmarkOutline.vue'
+import CalendarEditOutlineIcon from 'vue-material-design-icons/CalendarEditOutline.vue'
+import CalendarTodayOutlineIcon from 'vue-material-design-icons/CalendarTodayOutline.vue'
+import CheckIcon from 'vue-material-design-icons/Check.vue'
 import ChevronDownIcon from 'vue-material-design-icons/ChevronDown.vue'
 import ChevronRightIcon from 'vue-material-design-icons/ChevronRight.vue'
 import CloseIcon from 'vue-material-design-icons/Close.vue'
@@ -283,6 +336,7 @@ import DeleteIcon from 'vue-material-design-icons/Delete.vue'
 import DownloadIcon from 'vue-material-design-icons/Download.vue'
 import FolderOutlineIcon from 'vue-material-design-icons/FolderOutline.vue'
 import FormatQuoteCloseOutlineIcon from 'vue-material-design-icons/FormatQuoteCloseOutline.vue'
+import HistoryIcon from 'vue-material-design-icons/History.vue'
 import InformationOutlineIcon from 'vue-material-design-icons/InformationOutline.vue'
 import NoteTextOutlineIcon from 'vue-material-design-icons/NoteTextOutline.vue'
 import PencilOutlineIcon from 'vue-material-design-icons/PencilOutline.vue'
@@ -329,7 +383,10 @@ export default {
 		BookNotes,
 		BookmarkIcon,
 		BookmarkOutlineIcon,
+		CalendarEditOutlineIcon,
+		CalendarTodayOutlineIcon,
 		CloseIcon,
+		CheckIcon,
 		ChevronDownIcon,
 		ChevronRightIcon,
 		NcButton,
@@ -340,9 +397,11 @@ export default {
 		DownloadIcon,
 		FolderOutlineIcon,
 		FormatQuoteCloseOutlineIcon,
+		HistoryIcon,
 		InformationOutlineIcon,
 		NcActionButton,
 		NcActionLink,
+		NcActions,
 		NcAppSidebar,
 		NcAppSidebarTab,
 		NcDialog,
@@ -377,6 +436,9 @@ export default {
 			/** the user has to choose the book in a highlight service: provider and candidates */
 			remoteChoice: null,
 			showFileDetails: loadFileDetailsOpen(),
+			editingFinishDate: false,
+			/** the date being entered, only saved when confirmed: typing passes through other valid dates */
+			pendingFinishDate: null,
 			statuses: STATUSES,
 			today: new Date(),
 		}
@@ -434,6 +496,20 @@ export default {
 
 		finishedDate() {
 			return this.book.finishedAt ? new Date(this.book.finishedAt * 1000) : null
+		},
+
+		finishedLabel() {
+			return this.finishedDate
+				? this.finishedDate.toLocaleDateString(undefined, { dateStyle: 'long' })
+				: t('Read earlier')
+		},
+
+		validPendingDate() {
+			return this.pendingFinishDate instanceof Date && !isNaN(this.pendingFinishDate)
+		},
+
+		finishedToday() {
+			return this.finishedDate?.toDateString() === new Date().toDateString()
 		},
 
 		upNextPosition() {
@@ -494,6 +570,7 @@ export default {
 		'book.id': function() {
 			this.confirmDelete = false
 			this.editing = false
+			this.editingFinishDate = false
 			this.addingHighlights = false
 			this.remoteChoice = null
 			if (this.activeTab === 'highlights' && !this.book.hasHighlights) {
@@ -537,12 +614,32 @@ export default {
 			}
 		},
 
-		onFinishedChange(date) {
-			if (date instanceof Date && !isNaN(date)) {
+		editFinishDate() {
+			this.pendingFinishDate = this.finishedDate ?? new Date()
+			this.editingFinishDate = true
+		},
+
+		saveFinishDate() {
+			if (this.validPendingDate) {
+				const date = this.pendingFinishDate
 				// noon, so the day doesn't shift in other time zones
 				const noon = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12)
-				updateReading(this.book, { finishedAt: Math.floor(noon.getTime() / 1000) })
+				this.setFinishedAt(Math.floor(noon.getTime() / 1000))
 			}
+		},
+
+		/**
+		 * @param {number|null} finishedAt unix timestamp, null for a book read earlier
+		 */
+		setFinishedAt(finishedAt) {
+			this.editingFinishDate = false
+			if (finishedAt !== this.book.finishedAt) {
+				updateReading(this.book, { finishedAt })
+			}
+		},
+
+		nowSeconds() {
+			return Math.floor(Date.now() / 1000)
 		},
 
 		onRatingChange(rating) {
@@ -626,6 +723,24 @@ export default {
 	flex-direction: column;
 	gap: calc(2 * var(--default-grid-baseline));
 	padding: var(--default-grid-baseline) 0;
+}
+
+.book-details__finished {
+	display: flex;
+	align-items: center;
+	gap: var(--default-grid-baseline);
+	min-height: var(--default-clickable-area);
+}
+
+.book-details__finished-form {
+	display: flex;
+	align-items: center;
+	gap: var(--default-grid-baseline);
+}
+
+.book-details__finished-label {
+	margin-inline-end: auto;
+	font-weight: bold;
 }
 
 .book-details__rating {

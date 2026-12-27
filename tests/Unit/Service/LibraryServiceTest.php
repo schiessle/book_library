@@ -212,6 +212,34 @@ class LibraryServiceTest extends TestCase {
 		$this->assertSame(1690000000, $this->events[0]['occurredAt']);
 	}
 
+	public function testABookReadEarlierHasNoFinishDate(): void {
+		$book = $this->existingBook();
+
+		// the rating dialog sends the status again, in case it is still being saved
+		$this->service->updateBook($this->user, $book->getFolderId(), ['status' => 'read', 'finishedAt' => null]);
+
+		$this->assertSame(Book::STATUS_READ, $book->getStatus());
+		$this->assertNull($book->getFinishedAt());
+		$this->assertCount(1, $this->events);
+		$this->assertSame('finished', $this->events[0]['type']);
+		$this->assertTrue($this->events[0]['data']['earlier']);
+		$this->assertArrayNotHasKey('replaces', $this->events[0]['data']);
+		$this->assertNull($this->events[0]['occurredAt']);
+	}
+
+	public function testMarkedAsReadAndThenReadEarlier(): void {
+		$book = $this->existingBook();
+
+		$this->service->updateBook($this->user, $book->getFolderId(), ['status' => 'read']);
+		$finishedAt = $book->getFinishedAt();
+		$this->service->updateBook($this->user, $book->getFolderId(), ['status' => 'read', 'finishedAt' => null]);
+
+		$this->assertNull($book->getFinishedAt());
+		$this->assertCount(2, $this->events);
+		$this->assertTrue($this->events[1]['data']['earlier']);
+		$this->assertSame($finishedAt, $this->events[1]['data']['replaces']);
+	}
+
 	public function testOtherStatusChangesAreRecorded(): void {
 		$book = $this->existingBook();
 

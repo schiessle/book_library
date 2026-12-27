@@ -15,7 +15,13 @@ Every event has two times:
 - `occurred_at`: when it happened. Mostly the time of the action, but for `finished` the finish date the user entered, and for `added` the upload time of the book's file.
 - `recorded_at`: when the app learned about it.
 
-The history only records facts. Deciding what counts for a review is up to the review. The two times help with that: a user who starts with the app adds the books they already own and marks the ones they read in the past as read. If they enter the finish date, the book counts in the year they read it. If they don't, the finish date is the day they marked it, and the review has to tell such books apart from the ones really read that day, for example:
+The history only records facts. Deciding what counts for a review is up to the review.
+
+## Books read earlier
+
+A user who starts with the app adds the books they already own and marks the ones they read in the past as read. When a book is marked as read, the app asks for a rating, and offers "I read it earlier": the book is read, without finish date, and its `finished` event has `earlier: true`. A review leaves such books out. The sidebar shows "Read earlier" instead of the date, and its menu changes it back to a date.
+
+Books marked as read before this existed, or by users who skipped the question, still have the day they were marked as finish date. A review can tell them apart from the books really read that day, for example:
 
 - the first event of a user shows when they started using the app; books marked as read in the first weeks after it, without being marked as "reading" in the app before, were most likely read before
 - many books marked as read on the same day were not all read that day
@@ -30,7 +36,7 @@ The history only records facts. Deciding what counts for a review is up to the r
 | `added` | a book is found in the library for the first time | snapshot, `shelf` |
 | `removed` | a book is deleted in the app (with `shelf`) or disappeared from the library folder | snapshot |
 | `status` | the reading status changes to anything but read | `from`, `to` (`unread`, `reading`, `dnf`) |
-| `finished` | a book is marked as read, or its finish date is changed | snapshot, `shelf`, `from` (the status before), `upNext: true` if it was on the "Up next" list, `replaces` (the old finish date) if only the date was corrected |
+| `finished` | a book is marked as read, or its finish date is changed | snapshot, `shelf`, `from` (the status before), `upNext: true` if it was on the "Up next" list, `earlier: true` for a book read earlier without date, `replaces` (the old finish date, null for none) if the book was read already and only the date was changed |
 | `rated` | the rating changes | `rating` and `previous`, both null when there is none |
 | `notes` | the notes are saved with content, at most once a day per book | – |
 | `highlights` | the highlights are edited by hand, at most once a day per book | – |

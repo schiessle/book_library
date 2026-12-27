@@ -491,6 +491,10 @@ class LibraryService {
 		if ($status === Book::STATUS_READ
 			&& ($before->getStatus() !== $status || $before->getFinishedAt() !== $book->getFinishedAt())) {
 			$data = HistoryService::snapshot($book) + ['shelf' => $shelf, 'from' => $before->getStatus()];
+			if ($book->getFinishedAt() === null) {
+				// read some time before, e.g. a book of the user's past added to the library
+				$data['earlier'] = true;
+			}
 			if ($before->getStatus() === Book::STATUS_READ) {
 				// a corrected finish date, not another time read
 				$data['replaces'] = $before->getFinishedAt();
@@ -616,12 +620,12 @@ class LibraryService {
 	}
 
 	/**
-	 * @return int the finish date, now if none is given
+	 * @return ?int the finish date, null for a book read earlier, when exactly doesn't matter
 	 * @throws LibraryException if the date is not a timestamp or in the future
 	 */
-	private function validFinishDate(mixed $finishedAt): int {
+	private function validFinishDate(mixed $finishedAt): ?int {
 		if ($finishedAt === null || $finishedAt === '') {
-			return time();
+			return null;
 		}
 		// a day of tolerance for clients in other time zones
 		$value = filter_var($finishedAt, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => time() + 86400]]);
@@ -649,7 +653,8 @@ class LibraryService {
 
 	/**
 	 * Starting or finishing a book takes it off the "Up next" list, only
-	 * read books have a finish date.
+	 * read books have a finish date. It is now, until the user changes it,
+	 * or removes it for a book read earlier.
 	 */
 	private function setStatus(Book $book, string $status): void {
 		if (!in_array($status, Book::STATUSES, true)) {

@@ -75,7 +75,8 @@ class BookMapper extends QBMapper {
 	}
 
 	/**
-	 * The books the user finished last, the latest first
+	 * The books the user finished last, the latest first. Books read
+	 * earlier, without finish date, are not among them.
 	 *
 	 * @return list<Book>
 	 */
@@ -85,6 +86,7 @@ class BookMapper extends QBMapper {
 			->from($this->getTableName())
 			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
 			->andWhere($qb->expr()->eq('status', $qb->createNamedParameter(Book::STATUS_READ)))
+			->andWhere($qb->expr()->isNotNull('finished_at'))
 			->orderBy('finished_at', 'DESC')
 			->addOrderBy('id', 'DESC')
 			->setMaxResults($limit);
