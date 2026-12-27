@@ -3,7 +3,7 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<div class="book-notes">
+	<div class="book-notes" :class="{ 'book-notes--editing': editing && !loading }">
 		<NcLoadingIcon v-if="loading" />
 
 		<template v-else-if="!editing">
@@ -96,6 +96,7 @@
 
 <script>
 import { showError } from '@nextcloud/dialogs'
+import { loadState } from '@nextcloud/initial-state'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcModal from '@nextcloud/vue/components/NcModal'
@@ -135,14 +136,30 @@ const KINDS = {
 	},
 }
 
+/** whether the Text app is enabled and its editor is loaded into the page (see PageController) */
+const TEXT_EDITOR_EXPECTED = loadState('book_library', 'textEditor', false)
+/** how long to wait for the script of the Text app */
+const TEXT_EDITOR_TIMEOUT = 10000
+
 /**
- * The editor of the Text app, if it is enabled (see PageController)
+ * The editor of the Text app. Its script can run after this app's: when
+ * the page is opened with a book in the sidebar, the editor is needed
+ * before it is there, so wait for it.
  *
- * @return {((options: object) => Promise<object>)|null} OCA.Text.createMarkdownContentEditor
+ * @return {Promise<((options: object) => Promise<object>)|null>} OCA.Text.createMarkdownContentEditor, null if the Text app is not available
  */
-function textEditorFactory() {
-	const factory = window.OCA?.Text?.createMarkdownContentEditor
-	return typeof factory === 'function' ? factory : null
+async function textEditorFactory() {
+	const started = Date.now()
+	for (;;) {
+		const factory = window.OCA?.Text?.createMarkdownContentEditor
+		if (typeof factory === 'function') {
+			return factory
+		}
+		if (!TEXT_EDITOR_EXPECTED || Date.now() - started > TEXT_EDITOR_TIMEOUT) {
+			return null
+		}
+		await new Promise((resolve) => setTimeout(resolve, 100))
+	}
 }
 
 /**
@@ -205,7 +222,7 @@ export default {
 			editing: false,
 			expanded: false,
 			timer: null,
-			hasTextEditor: textEditorFactory() !== null,
+			hasTextEditor: TEXT_EDITOR_EXPECTED,
 			headingId: `book-notes-heading-${Math.random().toString(36).slice(2)}`,
 		}
 	},
@@ -292,8 +309,17 @@ export default {
 		 */
 		async mountEditor(name, ref) {
 			const element = this.$refs[ref]
-			const factory = textEditorFactory()
-			if (!element || !factory || this.editors[name]) {
+			if (!element || this.editors[name]) {
+				return
+			}
+			const factory = await textEditorFactory()
+			if (!factory) {
+				logger.error('The editor of the Text app did not load')
+				this.hasTextEditor = false
+				return
+			}
+			// closed, or mounted by another call, while waiting
+			if (this.$refs[ref] !== element || this.editors[name]) {
 				return
 			}
 			try {
@@ -396,6 +422,34 @@ export default {
 }
 
 /*
+ * While editing, the editor fills the height of the tab and the text
+ * scrolls inside it: the menu bar of the Text editor and the footer with
+ * "Done" stay visible, also for long texts. The editor has to scroll
+ * itself, as the sticky menu bar only sticks inside its scrolling parent.
+ */
+.book-notes--editing {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	box-sizing: border-box;
+}
+
+.book-notes--editing .book-notes__wysiwyg:not(.book-notes__wysiwyg--expanded),
+.book-notes--editing .book-notes__editor {
+	flex: 1 1 auto;
+	min-height: 200px;
+}
+
+.book-notes--editing .book-notes__wysiwyg:not(.book-notes__wysiwyg--expanded) {
+	overflow: auto;
+}
+
+.book-notes--editing .book-notes__editor :deep(textarea) {
+	min-height: 200px;
+	height: 100%;
+}
+
+/*
  * The menu bar of the Text editor has a backdrop filter, so the rounded
  * corners of the border don't clip it and its background covers them.
  */
@@ -429,6 +483,11 @@ export default {
 .book-notes__status {
 	margin-inline-end: auto;
 	color: var(--color-text-maxcontrast);
+}
+
+/* the status wraps in the narrow sidebar, the buttons keep their labels */
+.book-notes__footer :deep(.button-vue) {
+	flex-shrink: 0;
 }
 
 .book-notes__expanded {
