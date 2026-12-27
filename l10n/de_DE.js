@@ -209,6 +209,7 @@ OC.L10N.register(
     "Sync from {service}": "Von {service} synchronisieren",
     "Sync highlights": "Markierungen synchronisieren",
     "Sync highlights from {service}": "Markierungen von {service} synchronisieren",
+    "Syncing the highlights of \"{title}\" from {service} …": "Markierungen von „{title}“ werden von {service} synchronisiert …",
     "Tag": "Schlagwort",
     "Tag names must not be empty": "Schlagworte dürfen nicht leer sein",
     "Tags": "Schlagworte",
@@ -260,6 +261,7 @@ OC.L10N.register(
     "Your library is empty": "Ihre Bibliothek ist leer",
     "Your rating": "Ihre Bewertung",
     "e.g. {year}": "z. B. {year}",
+    "{service} has no highlights of \"{title}\"": "In {service} gibt es keine Markierungen zu „{title}“",
     "_%n EPUB file is not in a book folder yet_::_%n EPUB files are not in a book folder yet_": [
         "%n EPUB-Datei liegt noch nicht in einem Buchordner",
         "%n EPUB-Dateien liegen noch nicht in einem Buchordner"

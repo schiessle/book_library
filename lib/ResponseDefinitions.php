@@ -119,6 +119,7 @@ namespace OCA\BookLibrary;
  * @psalm-type BookLibraryHighlightSync = array{
  *     status: 'synced'|'choose',
  *     added: int,
+ *     total: int,
  *     remoteTitle: ?string,
  *     candidates: list<BookLibraryRemoteBook>,
  *     book: ?BookLibraryBook,

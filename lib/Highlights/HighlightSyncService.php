@@ -124,7 +124,7 @@ class HighlightSyncService {
 				$result = $this->matcher->match($this->matchData($user, $book), $remoteBooks);
 				$remoteBook = $result['match'];
 				if ($remoteBook === null) {
-					return $this->result('choose', 0, null, $result['ranked'], null);
+					return $this->result('choose', 0, null, $result['ranked'], null, 0);
 				}
 			}
 			$link = $this->link($link, $userId, $bookId, $providerId, $remoteBook);
@@ -143,7 +143,7 @@ class HighlightSyncService {
 		$link->setSyncedAt($this->timeFactory->getTime());
 		$isNew ? $this->links->insert($link) : $this->links->update($link);
 
-		return $this->result('synced', count($new), $link->getRemoteTitle(), [], $new === [] ? $book : $this->library->getBook($user, $bookId));
+		return $this->result('synced', count($new), $link->getRemoteTitle(), [], $new === [] ? $book : $this->library->getBook($user, $bookId), count($link->getImportedIds()));
 	}
 
 	/**
@@ -254,12 +254,14 @@ class HighlightSyncService {
 	 * @param 'synced'|'choose' $status
 	 * @param list<RemoteBook> $candidates
 	 * @param ?BookLibraryBook $book
+	 * @param int $total highlights of the book in the service, imported before or now
 	 * @return BookLibraryHighlightSync
 	 */
-	private function result(string $status, int $added, ?string $remoteTitle, array $candidates, ?array $book): array {
+	private function result(string $status, int $added, ?string $remoteTitle, array $candidates, ?array $book, int $total): array {
 		return [
 			'status' => $status,
 			'added' => $added,
+			'total' => $total,
 			'remoteTitle' => $remoteTitle,
 			'candidates' => array_map(fn (RemoteBook $remoteBook) => [
 				'id' => $remoteBook->id,

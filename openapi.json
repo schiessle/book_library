@@ -320,6 +320,7 @@
                 "required": [
                     "status",
                     "added",
+                    "total",
                     "remoteTitle",
                     "candidates",
                     "book"
@@ -333,6 +334,10 @@
                         ]
                     },
                     "added": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "total": {
                         "type": "integer",
                         "format": "int64"
                     },

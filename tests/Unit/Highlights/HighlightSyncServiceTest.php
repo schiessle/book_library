@@ -153,6 +153,19 @@ class HighlightSyncServiceTest extends TestCase {
 
 		$this->assertSame('synced', $result['status']);
 		$this->assertSame(0, $result['added']);
+		$this->assertSame(1, $result['total']);
+	}
+
+	public function testABookWithoutHighlightsHasTotalZero(): void {
+		$this->existingLink([]);
+		$this->library->method('getHighlights')->willReturn('');
+		$this->library->expects($this->never())->method('setHighlights');
+		$this->provider->method('getHighlights')->willReturn([]);
+
+		$result = $this->service->sync($this->user, self::BOOK_ID, 'pocketbook');
+
+		$this->assertSame(0, $result['added']);
+		$this->assertSame(0, $result['total']);
 	}
 
 	public function testTheUserChoosesIfTheBookIsNotClear(): void {

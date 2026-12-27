@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-import { showError, showSuccess } from '@nextcloud/dialogs'
+import { showError, showInfo, showLoading, showSuccess } from '@nextcloud/dialogs'
 import { loadState } from '@nextcloud/initial-state'
 import { computed, reactive } from 'vue'
 import { authorKey, authorSortName, compareNames, indexLetter } from './authors.js'
@@ -299,12 +299,16 @@ export async function disconnectHighlightProvider(provider) {
  * @return {Promise<object|null>} the result, with status "choose" if the user has to choose the book in the service; null if it failed
  */
 export async function syncHighlights(book, provider, remoteId = null) {
+	// a sync can take a while, the service may need a request per highlight
+	const progress = showLoading(t('Syncing the highlights of "{title}" from {service} …', { title: book.title, service: provider.name }))
 	let result
 	try {
 		result = await api.syncHighlights(book.id, provider.id, remoteId)
 	} catch (error) {
 		showError(api.errorMessage(error, t('Could not import the highlights from {service}', { service: provider.name })))
 		return null
+	} finally {
+		progress.hideToast()
 	}
 	if (result.status !== 'synced') {
 		return result
@@ -312,7 +316,9 @@ export async function syncHighlights(book, provider, remoteId = null) {
 	if (result.book) {
 		replaceBook(result.book)
 	}
-	if (result.added === 0) {
+	if (result.total === 0) {
+		showInfo(t('{service} has no highlights of "{title}"', { service: provider.name, title: book.title }))
+	} else if (result.added === 0) {
 		showSuccess(t('No new highlights in {service}', { service: provider.name }))
 	} else {
 		showSuccess(n('Imported {count} highlight from {service}', 'Imported {count} highlights from {service}', result.added, { count: result.added, service: provider.name }))
