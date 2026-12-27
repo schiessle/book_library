@@ -3,7 +3,7 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<div class="book-notes">
+	<div class="book-notes" :class="{ 'book-notes--editing': editing && !loading }">
 		<NcLoadingIcon v-if="loading" />
 
 		<template v-else-if="!editing">
@@ -368,6 +368,34 @@ export default {
 }
 
 /*
+ * While editing, the editor fills the height of the tab and the text
+ * scrolls inside it: the menu bar of the Text editor and the footer with
+ * "Done" stay visible, also for long texts. The editor has to scroll
+ * itself, as the sticky menu bar only sticks inside its scrolling parent.
+ */
+.book-notes--editing {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	box-sizing: border-box;
+}
+
+.book-notes--editing .book-notes__wysiwyg:not(.book-notes__wysiwyg--expanded),
+.book-notes--editing .book-notes__editor {
+	flex: 1 1 auto;
+	min-height: 200px;
+}
+
+.book-notes--editing .book-notes__wysiwyg:not(.book-notes__wysiwyg--expanded) {
+	overflow: auto;
+}
+
+.book-notes--editing .book-notes__editor :deep(textarea) {
+	min-height: 200px;
+	height: 100%;
+}
+
+/*
  * The menu bar of the Text editor has a backdrop filter, so the rounded
  * corners of the border don't clip it and its background covers them.
  */
@@ -401,6 +429,11 @@ export default {
 .book-notes__status {
 	margin-inline-end: auto;
 	color: var(--color-text-maxcontrast);
+}
+
+/* the status wraps in the narrow sidebar, the buttons keep their labels */
+.book-notes__footer :deep(.button-vue) {
+	flex-shrink: 0;
 }
 
 .book-notes__expanded {
