@@ -10,21 +10,24 @@ declare(strict_types=1);
 namespace OCA\BookLibrary\Listener;
 
 use OCA\BookLibrary\Db\BookMapper;
+use OCA\BookLibrary\Db\HighlightLinkMapper;
 use OCA\BookLibrary\Service\CoverService;
 use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventListener;
 use OCP\User\Events\UserDeletedEvent;
 
 /**
- * Removes the book index of a deleted user and the covers no other user
- * needs any more. The user's
- * preferences are removed by Nextcloud itself.
+ * Removes the book index of a deleted user, the links to their highlight
+ * services and the covers no other user needs any more. The user's
+ * preferences, with the logins to the highlight services, are removed by
+ * Nextcloud itself.
  *
  * @template-implements IEventListener<UserDeletedEvent>
  */
 class UserDeletedListener implements IEventListener {
 	public function __construct(
 		private BookMapper $mapper,
+		private HighlightLinkMapper $highlightLinks,
 		private CoverService $covers,
 	) {
 	}
@@ -37,6 +40,7 @@ class UserDeletedListener implements IEventListener {
 		$userId = $event->getUser()->getUID();
 		$folderIds = $this->mapper->findFolderIdsForUser($userId);
 		$this->mapper->deleteByUser($userId);
+		$this->highlightLinks->deleteByUser($userId);
 		$this->covers->deleteUnused($folderIds);
 	}
 }

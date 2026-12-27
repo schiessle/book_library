@@ -34,7 +34,7 @@
 - Behalte im Blick, was du gerade **liest**, was du **gelesen** oder abgebrochen hast, und plane die Bücher, die du **als Nächstes** lesen möchtest
 - **Bewerte** die gelesenen Bücher mit einem bis fünf Sternen
 ]]></description>
-	<version>1.0.0</version>
+	<version>1.1.0</version>
 	<licence>agpl</licence>
 	<author mail="bjoern.schiessle@nextcloud.com">Bjoern Schiessle</author>
 	<namespace>BookLibrary</namespace>

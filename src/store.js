@@ -28,7 +28,12 @@ export const state = reactive({
 	ratingBookId: null,
 	/** whether the online search is on, and the names of the catalogs it searches */
 	lookup: loadState('book_library', 'lookup', { enabled: false, sources: [] }),
+	/** the services to import highlights from, e.g. the PocketBook cloud */
+	highlightProviders: loadState('book_library', 'highlightProviders', []),
 })
+
+/** the highlight services the user connected an account of */
+export const connectedHighlightProviders = computed(() => state.highlightProviders.filter((provider) => provider.account))
 
 export const booksById = computed(() => new Map(state.books.map((book) => [book.id, book])))
 
@@ -240,6 +245,79 @@ export function markHighlights(id) {
 	if (book) {
 		book.hasHighlights = true
 	}
+}
+
+/**
+ * Replace a highlight service with its new state from the server
+ *
+ * @param {object} provider the service
+ */
+function replaceHighlightProvider(provider) {
+	const index = state.highlightProviders.findIndex((p) => p.id === provider.id)
+	if (index !== -1) {
+		state.highlightProviders.splice(index, 1, provider)
+	}
+}
+
+/**
+ * Connect an account of a highlight service
+ *
+ * @param {object} provider the service
+ * @param {object} values values of its fields, e.g. email and password
+ * @return {Promise<boolean>} whether it worked
+ */
+export async function connectHighlightProvider(provider, values) {
+	try {
+		replaceHighlightProvider(await api.connectHighlightProvider(provider.id, values))
+		showSuccess(t('Connected to {service}', { service: provider.name }))
+		return true
+	} catch (error) {
+		showError(api.errorMessage(error, t('Could not connect to {service}', { service: provider.name })))
+		return false
+	}
+}
+
+/**
+ * Disconnect the account of a highlight service
+ *
+ * @param {object} provider the service
+ */
+export async function disconnectHighlightProvider(provider) {
+	try {
+		replaceHighlightProvider(await api.disconnectHighlightProvider(provider.id))
+	} catch (error) {
+		showError(api.errorMessage(error, t('Could not disconnect from {service}', { service: provider.name })))
+	}
+}
+
+/**
+ * Import the new highlights of a book from a highlight service
+ *
+ * @param {object} book the book
+ * @param {object} provider the service
+ * @param {string|null} remoteId the book in the service the user chose, null to find it
+ * @return {Promise<object|null>} the result, with status "choose" if the user has to choose the book in the service; null if it failed
+ */
+export async function syncHighlights(book, provider, remoteId = null) {
+	let result
+	try {
+		result = await api.syncHighlights(book.id, provider.id, remoteId)
+	} catch (error) {
+		showError(api.errorMessage(error, t('Could not import the highlights from {service}', { service: provider.name })))
+		return null
+	}
+	if (result.status !== 'synced') {
+		return result
+	}
+	if (result.book) {
+		replaceBook(result.book)
+	}
+	if (result.added === 0) {
+		showSuccess(t('No new highlights in {service}', { service: provider.name }))
+	} else {
+		showSuccess(n('Imported {count} highlight from {service}', 'Imported {count} highlights from {service}', result.added, { count: result.added, service: provider.name }))
+	}
+	return result
 }
 
 /**

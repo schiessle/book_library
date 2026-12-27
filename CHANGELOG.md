@@ -2,6 +2,13 @@
 
 All notable changes to this app are documented in this file.
 
+## Unreleased
+
+### Highlights
+
+- Highlight sync: import the highlights and notes made on a PocketBook e-reader or in the PocketBook app from the PocketBook cloud into the `highlights.md` of a book. Connect the account in the library settings, then sync a book from its menu or its "Highlights" tab. The book is found by its file, ISBN or title, or chosen from a list; each sync appends only new highlights, below a heading with the date
+- Other apps can add highlight services for other e-readers with `IHighlightProvider` and `RegisterHighlightProvidersEvent`
+
 ## 1.0.0 – 2026-12-26
 
 First release. Requires Nextcloud 32 or newer and PHP 8.2 or newer.

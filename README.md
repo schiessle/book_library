@@ -24,6 +24,7 @@ Book library turns a folder in your Nextcloud into a book shelf: it shows your b
 - **Ratings**: give the books you have read one to five stars. When you finish a book, the app asks how you liked it
 - **Notes**: write notes about a book. They are shown formatted and edited with the editor of Nextcloud's Text app, in the sidebar or in a larger window. They are saved as a `README.md` next to the book, so you can also edit them in the Files app or the Text app
 - **Highlights**: keep the passages you highlighted while reading, for example exported from your reading app as Markdown. They are saved as `highlights.md` next to the book and shown formatted in their own tab, edited like the notes
+- **Highlight sync**: import the highlights and notes you made on a PocketBook e-reader or in the PocketBook app from the PocketBook cloud into the highlights of a book. Each sync adds only the new ones. Other apps can add more services, see below
 - **Search and sort**: filter every list by title or author and sort it by title, author, date added, date finished or rating. Every list remembers its sort order
 - **Languages**: English and German, in the informal (du) and the formal (Sie) variant, following the language setting of each user
 - **Drag and drop upload**: drop EPUB files onto the app to add them, directly onto the shelf you are looking at
@@ -72,6 +73,29 @@ occ config:app:set book_library online_lookup --value=1 --type=boolean
 - **Google Books** knows the most books, but needs an API key: requests without one share a daily quota which is used up most of the time. Create a key in the Google Cloud console with the "Books API" enabled and enter it in the same settings section.
 
 The search respects the `has_internet_connection` system setting and the proxy of the instance. Results are cached for a day.
+
+## Highlight sync
+
+Connect your PocketBook cloud account in the library settings, section "Highlight sync", with the email address and password of the account. The password is only used to log in; the app keeps the access tokens it gets, encrypted. Then use "Sync highlights from PocketBook" in the menu of a book, or the sync button in its "Highlights" tab.
+
+- The first time, the app looks for the book in your account by the EPUB file (its MD5 hash, name or size), the ISBN or the title and author. If that is not clear, you choose the book from a list. The choice is remembered.
+- The highlights are sorted by their position in the book. Into an empty `highlights.md` they are written as they are; later syncs append only the highlights that are new, below a heading like "PocketBook sync 27.12.2026". Highlights whose text is already in the file, for example imported with another tool, are skipped. Each highlight is imported once, so a highlight you deleted from the file doesn't come back.
+- The PocketBook cloud has no public API. The app uses the API of the PocketBook web reader, as found out by the [PocketBook Cloud Highlight Importer](https://github.com/lenalebt/obsidian-pocketbook-cloud-highlight-importer) for Obsidian. PocketBook can change it at any time, which would break the sync until the app is updated.
+
+### Other e-readers
+
+Other apps can add services for other e-readers. A service implements `OCA\BookLibrary\Highlights\IHighlightProvider`: it describes the fields of its login form, connects the account, lists the books in the account and returns their highlights. Everything else — finding the book, sorting and formatting the highlights, appending them to `highlights.md` and remembering which were imported — is done by the Book library. Register the service in a listener for `RegisterHighlightProvidersEvent`:
+
+```php
+$context->registerEventListener(RegisterHighlightProvidersEvent::class, RegisterMyReaderListener::class);
+
+// RegisterMyReaderListener::handle()
+if ($event instanceof RegisterHighlightProvidersEvent) {
+	$event->register(MyReaderProvider::class);
+}
+```
+
+See `lib/Highlights/IHighlightProvider.php` and `lib/Highlights/PocketBook/` for an example.
 
 ## Requirements
 
@@ -159,6 +183,7 @@ The app's frontend talks to an OCS API below `/ocs/v2.php/apps/book_library/api/
 - `lib/Service/CoverService.php`: scaled down covers in the app data folder
 - `lib/Service/TagService.php`: wrapper around the system tags API
 - `lib/Lookup/`: the online search: one class per catalog and `LookupService`, which combines them
+- `lib/Highlights/`: the highlight sync: the interface for services, matching books, formatting and `HighlightSyncService`; `PocketBook/` is the PocketBook cloud
 - `lib/Controller/ApiController.php`: the OCS API
 - `lib/Listener/UserDeletedListener.php`: removes the data of deleted users
 - `src/`: the Vue frontend

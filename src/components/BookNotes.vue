@@ -8,6 +8,18 @@
 
 		<template v-else-if="!editing">
 			<div class="book-notes__toolbar">
+				<NcButton
+					v-for="provider in syncProviders"
+					:key="provider.id"
+					variant="tertiary"
+					:disabled="syncing !== null"
+					@click="$emit('sync', provider)">
+					<template #icon>
+						<NcLoadingIcon v-if="syncing === provider.id" :size="20" />
+						<SyncIcon v-else :size="20" />
+					</template>
+					{{ t('Sync from {service}', { service: provider.name }) }}
+				</NcButton>
 				<NcButton variant="secondary" @click="editing = true">
 					<template #icon>
 						<PencilOutlineIcon :size="20" />
@@ -93,6 +105,7 @@ import ArrowCollapseIcon from 'vue-material-design-icons/ArrowCollapse.vue'
 import ArrowExpandIcon from 'vue-material-design-icons/ArrowExpand.vue'
 import CheckIcon from 'vue-material-design-icons/Check.vue'
 import PencilOutlineIcon from 'vue-material-design-icons/PencilOutline.vue'
+import SyncIcon from 'vue-material-design-icons/Sync.vue'
 import { t } from '../l10n.js'
 import logger from '../logger.js'
 import { errorMessage, fetchHighlights, fetchNotes, saveHighlights, saveNotes } from '../services/api.js'
@@ -152,6 +165,7 @@ export default {
 		NcRichText,
 		NcTextArea,
 		PencilOutlineIcon,
+		SyncIcon,
 	},
 
 	props: {
@@ -166,9 +180,21 @@ export default {
 			default: 'notes',
 			validator: (kind) => kind in KINDS,
 		},
+
+		/** highlight services to offer a sync button for */
+		syncProviders: {
+			type: Array,
+			default: () => [],
+		},
+
+		/** id of the service a sync is running for */
+		syncing: {
+			type: String,
+			default: null,
+		},
 	},
 
-	emits: ['created'],
+	emits: ['created', 'sync'],
 
 	data() {
 		return {
@@ -348,7 +374,9 @@ export default {
 
 .book-notes__toolbar {
 	display: flex;
+	flex-wrap: wrap;
 	justify-content: flex-end;
+	gap: var(--default-grid-baseline);
 	margin-bottom: calc(2 * var(--default-grid-baseline));
 }
 

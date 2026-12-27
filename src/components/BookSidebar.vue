@@ -28,6 +28,17 @@
 				</template>
 				{{ t('Add highlights') }}
 			</NcActionButton>
+			<NcActionButton
+				v-for="provider in syncProviders"
+				:key="provider.id"
+				:disabled="syncing !== null"
+				closeAfterClick
+				@click="sync(provider)">
+				<template #icon>
+					<SyncIcon :size="20" />
+				</template>
+				{{ t('Sync highlights from {service}', { service: provider.name }) }}
+			</NcActionButton>
 			<NcActionButton v-if="isPaper" closeAfterClick @click="$refs.epubInput.click()">
 				<template #icon>
 					<BookArrowUpOutlineIcon :size="20" />
@@ -206,8 +217,23 @@
 			<template #icon>
 				<FormatQuoteCloseOutlineIcon :size="20" />
 			</template>
-			<BookNotes :book="book" kind="highlights" @created="markHighlights" />
+			<BookNotes
+				ref="highlights"
+				:book="book"
+				kind="highlights"
+				:syncProviders="syncProviders"
+				:syncing="syncing"
+				@created="markHighlights"
+				@sync="sync" />
 		</NcAppSidebarTab>
+
+		<RemoteBookDialog
+			v-if="remoteChoice"
+			:book="book"
+			:provider="remoteChoice.provider"
+			:candidates="remoteChoice.candidates"
+			@close="remoteChoice = null"
+			@choose="remoteId => sync(remoteChoice.provider, remoteId)" />
 
 		<NcDialog
 			v-model:open="confirmDelete"
@@ -250,18 +276,20 @@ import FormatQuoteCloseOutlineIcon from 'vue-material-design-icons/FormatQuoteCl
 import InformationOutlineIcon from 'vue-material-design-icons/InformationOutline.vue'
 import NoteTextOutlineIcon from 'vue-material-design-icons/NoteTextOutline.vue'
 import PencilOutlineIcon from 'vue-material-design-icons/PencilOutline.vue'
+import SyncIcon from 'vue-material-design-icons/Sync.vue'
 import AuthorLinks from './AuthorLinks.vue'
 import BookCover from './BookCover.vue'
 import BookDetailsDialog from './BookDetailsDialog.vue'
 import BookGrid from './BookGrid.vue'
 import BookNotes from './BookNotes.vue'
+import RemoteBookDialog from './RemoteBookDialog.vue'
 import StarRating from './StarRating.vue'
 import { authorKey } from '../authors.js'
 import { t } from '../l10n.js'
 import { languageName } from '../languages.js'
 import { downloadUrl, filesAppUrl } from '../services/api.js'
 import { STATUS_READ, STATUS_UNREAD, STATUSES, statusInfo } from '../status.js'
-import { addEpub, authorsByKey, deleteBook, markHighlights, state, updateBook, updateReading, upNextBooks } from '../store.js'
+import { addEpub, authorsByKey, connectedHighlightProviders, deleteBook, markHighlights, state, syncHighlights, updateBook, updateReading, upNextBooks } from '../store.js'
 
 const NO_SHELF = ''
 const MORE_LIMIT = 10
@@ -310,7 +338,9 @@ export default {
 		NcSelect,
 		NoteTextOutlineIcon,
 		PencilOutlineIcon,
+		RemoteBookDialog,
 		StarRating,
+		SyncIcon,
 	},
 
 	props: {
@@ -330,6 +360,10 @@ export default {
 			editing: false,
 			/** the highlights tab is shown before highlights.md exists */
 			addingHighlights: false,
+			/** id of the highlight service the highlights are imported from */
+			syncing: null,
+			/** the user has to choose the book in a highlight service: provider and candidates */
+			remoteChoice: null,
 			showFileDetails: loadFileDetailsOpen(),
 			statuses: STATUSES,
 			today: new Date(),
@@ -337,6 +371,10 @@ export default {
 	},
 
 	computed: {
+		syncProviders() {
+			return connectedHighlightProviders.value
+		},
+
 		isRead() {
 			return this.book.status === STATUS_READ
 		},
@@ -440,6 +478,7 @@ export default {
 			this.confirmDelete = false
 			this.editing = false
 			this.addingHighlights = false
+			this.remoteChoice = null
 			if (this.activeTab === 'highlights' && !this.book.hasHighlights) {
 				this.activeTab = 'details'
 			}
@@ -511,6 +550,45 @@ export default {
 			this.$nextTick(() => {
 				this.activeTab = 'highlights'
 			})
+		},
+
+		/**
+		 * Import the new highlights from a highlight service and show them
+		 *
+		 * @param {object} provider the service
+		 * @param {string|null} remoteId the book in the service the user chose, null to find it
+		 */
+		async sync(provider, remoteId = null) {
+			if (this.syncing !== null) {
+				return
+			}
+			const book = this.book
+			this.syncing = provider.id
+			this.remoteChoice = null
+			let result
+			try {
+				// unsaved changes would be overwritten
+				await this.$refs.highlights?.saveNow(book.id)
+				result = await syncHighlights(book, provider, remoteId)
+			} finally {
+				this.syncing = null
+			}
+			if (!result || book.id !== this.book.id) {
+				return
+			}
+			if (result.status === 'choose') {
+				this.remoteChoice = { provider, candidates: result.candidates }
+				return
+			}
+			if (result.added > 0) {
+				// reload the tab if it is shown, otherwise it loads when it appears
+				this.$refs.highlights?.load(book.id)
+			}
+			if (this.book.hasHighlights) {
+				this.$nextTick(() => {
+					this.activeTab = 'highlights'
+				})
+			}
 		},
 
 		onEpubPicked(event) {
