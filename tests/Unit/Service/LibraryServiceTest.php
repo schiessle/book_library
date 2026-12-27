@@ -550,4 +550,16 @@ class LibraryServiceTest extends TestCase {
 		$this->library(['Emma/emma.epub']);
 		$this->assertSame([], $this->service->locate($this->user, 99999));
 	}
+
+	public function testShelvesAreTheFoldersWhichAreNoBook(): void {
+		$nodes = $this->library([
+			'Emma/emma.epub',
+			'Classics/Persuasion/persuasion.epub',
+			'Empty/.keep',
+			'.hidden/Book/book.epub',
+			'loose.epub',
+		]);
+		$this->mapper->method('findFolderIdsForUser')->willReturn([$nodes['Emma']->getId(), $nodes['Classics/Persuasion']->getId()]);
+		$this->assertSame(['Classics', 'Empty'], $this->service->getShelfNames($this->user));
+	}
 }

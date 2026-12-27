@@ -778,6 +778,33 @@ class LibraryService {
 		return [];
 	}
 
+	/**
+	 * Names of the shelves: the folders directly in the library which are
+	 * not the folder of a book. Unlike scan() this only lists the library
+	 * folder, so shelves are only known as such when their books are indexed.
+	 *
+	 * @return list<string>
+	 */
+	public function getShelfNames(IUser $user): array {
+		try {
+			$root = $this->findLibraryFolder($user);
+		} catch (LibraryException) {
+			return [];
+		}
+		if ($root === null) {
+			return [];
+		}
+		$books = array_flip($this->mapper->findFolderIdsForUser($user->getUID()));
+		$shelves = [];
+		foreach ($root->getDirectoryListing() as $node) {
+			if ($node instanceof Folder && !str_starts_with($node->getName(), '.') && !isset($books[$node->getId()])) {
+				$shelves[] = $node->getName();
+			}
+		}
+		usort($shelves, 'strnatcasecmp');
+		return $shelves;
+	}
+
 	public function hasBook(IUser $user, int $id): bool {
 		try {
 			$this->mapper->findByFolderId($user->getUID(), $id);
