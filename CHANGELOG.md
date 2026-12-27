@@ -4,6 +4,10 @@ All notable changes to this app are documented in this file.
 
 ## Unreleased
 
+### Reading history
+
+- The app now keeps a history of your reading: when you add, start, finish, rate and delete books, write notes and add highlights. It is kept when a book is deleted or read again, for a review of your reading year later. The books already in your library are added to it with their finish dates and ratings
+
 ### Dashboard
 
 - Dashboard widgets: "Up next" shows the next books on your list, "Recently finished" the books you finished last and what to add next: a rating, notes or highlights. A book opens in the app with its details

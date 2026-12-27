@@ -12,6 +12,7 @@ namespace OCA\BookLibrary\Highlights;
 use OCA\BookLibrary\Db\HighlightLink;
 use OCA\BookLibrary\Db\HighlightLinkMapper;
 use OCA\BookLibrary\ResponseDefinitions;
+use OCA\BookLibrary\Service\HistoryService;
 use OCA\BookLibrary\Service\LibraryException;
 use OCA\BookLibrary\Service\LibraryService;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -51,6 +52,7 @@ class HighlightSyncService {
 		private IDateTimeFormatter $dateFormatter,
 		private ITimeFactory $timeFactory,
 		private IL10N $l10n,
+		private HistoryService $history,
 	) {
 	}
 
@@ -138,7 +140,8 @@ class HighlightSyncService {
 		$highlights = $provider->getHighlights($userId, $link->getRemoteId(), $imported);
 		$new = $this->newHighlights($highlights, $imported, $content);
 		if ($new !== []) {
-			$this->library->setHighlights($user, $bookId, $this->append($content, $new, $provider->getName()));
+			$this->library->setHighlights($user, $bookId, $this->append($content, $new, $provider->getName()), false);
+			$this->history->record($userId, $bookId, HistoryService::HIGHLIGHTS_SYNCED, ['provider' => $providerId, 'count' => count($new)]);
 		}
 
 		// also the ones skipped as duplicates, to not compare them again

@@ -11,6 +11,7 @@ namespace OCA\BookLibrary\Ereader;
 
 use OCA\BookLibrary\AppInfo\Application;
 use OCA\BookLibrary\ResponseDefinitions;
+use OCA\BookLibrary\Service\HistoryService;
 use OCA\BookLibrary\Service\LibraryException;
 use OCA\BookLibrary\Service\LibraryService;
 use OCP\Config\IUserConfig;
@@ -65,6 +66,7 @@ class EreaderService {
 		private Defaults $defaults,
 		private IL10N $l10n,
 		private LoggerInterface $logger,
+		private HistoryService $history,
 	) {
 	}
 
@@ -214,6 +216,7 @@ class EreaderService {
 
 		if ($ereader['sender'] !== self::SENDER_NEXTCLOUD) {
 			$this->sendWithMailApp($user, $ereader, $book['title'], $epub->getContent(), $epub->getName());
+			$this->history->record($user->getUID(), $bookId, HistoryService::SENT);
 			return $ereader;
 		}
 
@@ -237,6 +240,7 @@ class EreaderService {
 		if ($failed !== []) {
 			throw new LibraryException($this->l10n->t('The mail server refused the address %s', [$ereader['email']]));
 		}
+		$this->history->record($user->getUID(), $bookId, HistoryService::SENT);
 		return $ereader;
 	}
 

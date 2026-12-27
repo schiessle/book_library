@@ -73,6 +73,7 @@ class LibraryService {
 		private IFilenameValidator $filenameValidator,
 		private IL10N $l10n,
 		private ITempManager $tempManager,
+		private HistoryService $history,
 		private LoggerInterface $logger,
 	) {
 	}
@@ -177,6 +178,9 @@ class LibraryService {
 		if ($indexed !== []) {
 			$this->mapper->deleteByIds(array_map(fn (Book $book) => $book->getId(), array_values($indexed)));
 			$this->covers->deleteUnused(array_keys($indexed));
+			foreach ($indexed as $book) {
+				$this->history->record($user->getUID(), $book->getFolderId(), HistoryService::REMOVED, HistoryService::snapshot($book));
+			}
 		}
 		return $this->getLibrary($user);
 	}
@@ -416,6 +420,7 @@ class LibraryService {
 		} catch (DoesNotExistException) {
 			$book = $this->index($user, $entry, null);
 		}
+		$before = clone $book;
 
 		$metadataChanges = array_intersect_key($data, array_flip(BookMetadata::EDITABLE));
 		$opfMeta = null;
@@ -470,8 +475,36 @@ class LibraryService {
 		} elseif ($book->getUpdatedFields() !== []) {
 			$this->mapper->update($book);
 		}
+		$this->recordChanges($before, $book, $shelf);
 
 		return $this->getBook($user, $id);
+	}
+
+	/**
+	 * Add the changes of the reading status, finish date and rating to the
+	 * reading history
+	 */
+	private function recordChanges(Book $before, Book $book, ?string $shelf): void {
+		$userId = $book->getUserId();
+		$id = $book->getFolderId();
+		$status = $book->getStatus();
+		if ($status === Book::STATUS_READ
+			&& ($before->getStatus() !== $status || $before->getFinishedAt() !== $book->getFinishedAt())) {
+			$data = HistoryService::snapshot($book) + ['shelf' => $shelf, 'from' => $before->getStatus()];
+			if ($before->getStatus() === Book::STATUS_READ) {
+				// a corrected finish date, not another time read
+				$data['replaces'] = $before->getFinishedAt();
+			}
+			if ($before->getUpNext() !== null) {
+				$data['upNext'] = true;
+			}
+			$this->history->record($userId, $id, HistoryService::FINISHED, $data, $book->getFinishedAt());
+		} elseif ($before->getStatus() !== $status) {
+			$this->history->record($userId, $id, HistoryService::STATUS, ['from' => $before->getStatus(), 'to' => $status]);
+		}
+		if ($before->getRating() !== $book->getRating()) {
+			$this->history->record($userId, $id, HistoryService::RATED, ['rating' => $book->getRating(), 'previous' => $before->getRating()]);
+		}
 	}
 
 	/**
@@ -640,7 +673,9 @@ class LibraryService {
 		$entry = $this->findEntry($root, $id);
 		$entry->folder->delete();
 		try {
-			$this->mapper->delete($this->mapper->findByFolderId($user->getUID(), $id));
+			$book = $this->mapper->findByFolderId($user->getUID(), $id);
+			$this->mapper->delete($book);
+			$this->history->record($user->getUID(), $id, HistoryService::REMOVED, HistoryService::snapshot($book) + ['shelf' => $entry->shelf]);
 		} catch (DoesNotExistException) {
 		}
 		$this->highlightLinks->deleteByFolder($user->getUID(), $id);
@@ -660,6 +695,9 @@ class LibraryService {
 
 	public function setNotes(IUser $user, int $id, string $content): void {
 		$this->writeTextFile($user, $id, self::NOTES_FILE, $content);
+		if (trim($content) !== '') {
+			$this->history->record($user->getUID(), $id, HistoryService::NOTES);
+		}
 	}
 
 	/**
@@ -670,8 +708,15 @@ class LibraryService {
 		return $this->readTextFile($user, $id, self::HIGHLIGHTS_FILE);
 	}
 
-	public function setHighlights(IUser $user, int $id, string $content): void {
+	/**
+	 * @param bool $byHand false for highlights imported from a highlight
+	 *                     service, which records its own event
+	 */
+	public function setHighlights(IUser $user, int $id, string $content, bool $byHand = true): void {
 		$this->writeTextFile($user, $id, self::HIGHLIGHTS_FILE, $content);
+		if ($byHand && trim($content) !== '') {
+			$this->history->record($user->getUID(), $id, HistoryService::HIGHLIGHTS);
+		}
 	}
 
 	private function readTextFile(IUser $user, int $id, string $name): string {
@@ -1076,7 +1121,9 @@ class LibraryService {
 		if ($isNew) {
 			$book->setAddedAt($addedAt);
 			try {
-				return $this->mapper->insert($book);
+				$book = $this->mapper->insert($book);
+				$this->history->record($user->getUID(), $folderId, HistoryService::ADDED, HistoryService::snapshot($book) + ['shelf' => $entry->shelf], $addedAt);
+				return $book;
 			} catch (DBException $e) {
 				if ($e->getReason() !== DBException::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
 					throw $e;

@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\BookLibrary\Tests\Unit\Ereader;
 
 use OCA\BookLibrary\Ereader\EreaderService;
+use OCA\BookLibrary\Service\HistoryService;
 use OCA\BookLibrary\Service\LibraryException;
 use OCA\BookLibrary\Service\LibraryService;
 use OCP\Config\IUserConfig;
@@ -72,7 +73,7 @@ class EreaderServiceTest extends TestCase {
 		$this->user = $this->createMock(IUser::class);
 		$this->user->method('getUID')->willReturn('jane');
 		$this->user->method('getEMailAddress')->willReturn('jane@example.com');
-		$this->service = new EreaderService($this->userConfig, $this->mailer, $this->mailProviders, $this->library, $random, $defaults, $l10n, $this->createMock(LoggerInterface::class));
+		$this->service = new EreaderService($this->userConfig, $this->mailer, $this->mailProviders, $this->library, $random, $defaults, $l10n, $this->createMock(LoggerInterface::class), $this->createMock(HistoryService::class));
 	}
 
 	private function epub(int $size = 1000): File&MockObject {

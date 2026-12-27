@@ -19,6 +19,7 @@ use OCA\BookLibrary\Highlights\IHighlightProvider;
 use OCA\BookLibrary\Highlights\ProviderRegistry;
 use OCA\BookLibrary\Highlights\RemoteBook;
 use OCA\BookLibrary\Highlights\SettingField;
+use OCA\BookLibrary\Service\HistoryService;
 use OCA\BookLibrary\Service\LibraryException;
 use OCA\BookLibrary\Service\LibraryService;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -85,7 +86,7 @@ class HighlightSyncServiceTest extends TestCase {
 		$this->user = $this->createMock(IUser::class);
 		$this->user->method('getUID')->willReturn('jane');
 
-		$this->service = new HighlightSyncService($registry, $this->links, $this->library, new BookMatcher(), new HighlightFormatter(), $dateFormatter, $timeFactory, $l10n);
+		$this->service = new HighlightSyncService($registry, $this->links, $this->library, new BookMatcher(), new HighlightFormatter(), $dateFormatter, $timeFactory, $l10n, $this->createMock(HistoryService::class));
 	}
 
 	private function existingLink(array $imported): void {
