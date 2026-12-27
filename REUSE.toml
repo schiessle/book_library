@@ -25,7 +25,15 @@ SPDX-FileCopyrightText = "2026 Bjoern Schiessle"
 SPDX-License-Identifier = "CC0-1.0"
 
 [[annotations]]
-path = ["img/**", "screenshots/**", "l10n/**"]
+path = ["screenshots/**", "l10n/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Bjoern Schiessle"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# icons of Material Design Icons (https://pictogrammers.com/library/mdi/):
+# app.svg and app-dark.svg are "book-open-page-variant", shelf.svg is "bookshelf"
+[[annotations]]
+path = ["img/app.svg", "img/app-dark.svg", "img/shelf.svg"]
+precedence = "override"
+SPDX-FileCopyrightText = "Pictogrammers (https://pictogrammers.com)"
+SPDX-License-Identifier = "Apache-2.0"
