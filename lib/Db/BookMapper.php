@@ -38,6 +38,27 @@ class BookMapper extends QBMapper {
 	}
 
 	/**
+	 * Books of the user whose title or one of whose authors contains the
+	 * term, case insensitive
+	 *
+	 * @return list<Book>
+	 */
+	public function search(string $userId, string $term, int $limit): array {
+		$qb = $this->db->getQueryBuilder();
+		$pattern = $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($term) . '%');
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->orX(
+				$qb->expr()->iLike('title', $pattern),
+				$qb->expr()->iLike('author', $pattern),
+			))
+			->orderBy('title')
+			->setMaxResults($limit);
+		return $this->findEntities($qb);
+	}
+
+	/**
 	 * @throws DoesNotExistException
 	 */
 	public function findByFolderId(string $userId, int $folderId): Book {

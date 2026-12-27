@@ -301,6 +301,10 @@ OC.L10N.register(
         "%n EPUB-Datei liegt noch nicht in einem Buchordner",
         "%n EPUB-Dateien liegen noch nicht in einem Buchordner"
     ],
+    "_%n book_::_%n books_": [
+        "%n Buch",
+        "%n Bücher"
+    ],
     "_%n star_::_%n stars_": [
         "%n Stern",
         "%n Sterne"
@@ -320,6 +324,10 @@ OC.L10N.register(
     "_Rated %n of 5 stars_::_Rated %n of 5 stars_": [
         "Mit %n von 5 Sternen bewertet",
         "Mit %n von 5 Sternen bewertet"
+    ],
+    "_Tag of %n book_::_Tag of %n books_": [
+        "Schlagwort von %n Buch",
+        "Schlagwort von %n Büchern"
     ],
     "_and %n more_::_and %n more_": [
         "und %n weitere",

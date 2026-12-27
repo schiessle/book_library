@@ -4,6 +4,10 @@ All notable changes to this app are documented in this file.
 
 ## Unreleased
 
+### Search
+
+- Nextcloud search: find books by title or author, authors, shelves and tags in the search at the top of every page, also with the "Books" type filter. A result opens the book, the author, the shelf or the tag in the app
+
 ### Files app
 
 - "Show in Books" in the menu of the files and folders of the library in the Files app opens the book they belong to, or the shelf

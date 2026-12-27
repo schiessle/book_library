@@ -89,4 +89,23 @@ class PageController extends Controller {
 		}
 		return new RedirectResponse($this->urlGenerator->linkToRoute(Application::APP_ID . '.page.index') . '#' . $fragment);
 	}
+
+	/**
+	 * A page of the app as a link of its own, for the unified search: a
+	 * link which only changes the hash wouldn't load the page, and the
+	 * search would stay open
+	 *
+	 * @param string $view author, shelf or tag
+	 * @param string $name the name of the author or shelf, the id of the tag
+	 */
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
+	#[OpenAPI(OpenAPI::SCOPE_IGNORE)]
+	#[FrontpageRoute(verb: 'GET', url: '/go/{view}')]
+	public function go(string $view, string $name = ''): RedirectResponse {
+		$fragment = in_array($view, ['author', 'shelf', 'tag'], true) && $name !== ''
+			? '/' . $view . '/' . rawurlencode($name)
+			: '/';
+		return new RedirectResponse($this->urlGenerator->linkToRoute(Application::APP_ID . '.page.index') . '#' . $fragment);
+	}
 }
