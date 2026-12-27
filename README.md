@@ -28,6 +28,7 @@ Book library turns a folder in your Nextcloud into a book shelf: it shows your b
 - **Send to your e-reader**: send the EPUB of a book by email to your Kindle, PocketBook or any other e-reader with an email address, see below
 - **Search and sort**: filter every list by title or author and sort it by title, author, date added, date finished or rating. Every list remembers its sort order
 - **Nextcloud search**: find books by title or author, authors, shelves and tags in the search at the top of every Nextcloud page, or only those with the "Books" type filter, and open them in the app
+- **Dashboard**: two widgets for the Nextcloud dashboard: "Up next" with the next books on your list, and "Recently finished", which also tells you what to add next: a rating, notes or highlights
 - **Languages**: English and German, in the informal (du) and the formal (Sie) variant, following the language setting of each user
 - **Drag and drop upload**: drop EPUB files onto the app to add them, directly onto the shelf you are looking at
 
@@ -36,7 +37,7 @@ Book library turns a folder in your Nextcloud into a book shelf: it shows your b
 | ![A paper book with its details in the sidebar](screenshots/2-paper-book.png) | ![The highlights of a book, shown formatted](screenshots/3-highlights.png) |
 | ![Notes in the large editor of the Text app](screenshots/4-notes-editor.png) | ![Editing the details of a book, with the online search](screenshots/5-edit-details.png) |
 | ![The books you have read, best rated first](screenshots/6-read-best-rated.png) | ![All authors from A to Z](screenshots/7-authors.png) |
-| ![Rating a book after finishing it](screenshots/8-rate-the-book.png) | |
+| ![Rating a book after finishing it](screenshots/8-rate-the-book.png) | ![The "Up next" and "Recently finished" widgets on the Nextcloud dashboard](screenshots/9-dashboard.png) |
 
 ## How your books are stored
 

@@ -805,6 +805,32 @@ class LibraryService {
 		return $shelves;
 	}
 
+	/**
+	 * Whether the book has notes and highlights, without reading the rest
+	 * of the book folder
+	 *
+	 * @return array{notes: bool, highlights: bool}
+	 */
+	public function hasTextFiles(IUser $user, int $id): array {
+		$result = ['notes' => false, 'highlights' => false];
+		try {
+			$folder = $this->findLibraryFolder($user)?->getFirstNodeById($id);
+		} catch (LibraryException) {
+			return $result;
+		}
+		if (!$folder instanceof Folder) {
+			return $result;
+		}
+		foreach (['notes' => self::NOTES_FILE, 'highlights' => self::HIGHLIGHTS_FILE] as $key => $name) {
+			try {
+				$file = $folder->get($name);
+				$result[$key] = $file instanceof File && $file->getSize() > 0;
+			} catch (NotFoundException) {
+			}
+		}
+		return $result;
+	}
+
 	public function hasBook(IUser $user, int $id): bool {
 		try {
 			$this->mapper->findByFolderId($user->getUID(), $id);

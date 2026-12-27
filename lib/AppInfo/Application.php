@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace OCA\BookLibrary\AppInfo;
 
+use OCA\BookLibrary\Dashboard\RecentlyFinishedWidget;
+use OCA\BookLibrary\Dashboard\UpNextWidget;
 use OCA\BookLibrary\Listener\LoadFilesScriptsListener;
 use OCA\BookLibrary\Listener\UserDeletedListener;
 use OCA\BookLibrary\Search\LibrarySearchProvider;
@@ -31,6 +33,8 @@ class Application extends App implements IBootstrap {
 		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);
 		$context->registerEventListener(LoadAdditionalScriptsEvent::class, LoadFilesScriptsListener::class);
 		$context->registerSearchProvider(LibrarySearchProvider::class);
+		$context->registerDashboardWidget(UpNextWidget::class);
+		$context->registerDashboardWidget(RecentlyFinishedWidget::class);
 	}
 
 	#[\Override]

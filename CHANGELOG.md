@@ -4,6 +4,10 @@ All notable changes to this app are documented in this file.
 
 ## Unreleased
 
+### Dashboard
+
+- Dashboard widgets: "Up next" shows the next books on your list, "Recently finished" the books you finished last and what to add next: a rating, notes or highlights. A book opens in the app with its details
+
 ### Search
 
 - Nextcloud search: find books by title or author, authors, shelves and tags in the search at the top of every page, also with the "Books" type filter. A result opens the book, the author, the shelf or the tag in the app

@@ -59,6 +59,39 @@ class BookMapper extends QBMapper {
 	}
 
 	/**
+	 * The first books of the user's "Up next" list, in its order
+	 *
+	 * @return list<Book>
+	 */
+	public function findUpNext(string $userId, int $limit): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->isNotNull('up_next'))
+			->orderBy('up_next')
+			->setMaxResults($limit);
+		return $this->findEntities($qb);
+	}
+
+	/**
+	 * The books the user finished last, the latest first
+	 *
+	 * @return list<Book>
+	 */
+	public function findRecentlyFinished(string $userId, int $limit): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+			->andWhere($qb->expr()->eq('status', $qb->createNamedParameter(Book::STATUS_READ)))
+			->orderBy('finished_at', 'DESC')
+			->addOrderBy('id', 'DESC')
+			->setMaxResults($limit);
+		return $this->findEntities($qb);
+	}
+
+	/**
 	 * @throws DoesNotExistException
 	 */
 	public function findByFolderId(string $userId, int $folderId): Book {

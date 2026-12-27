@@ -51,6 +51,7 @@
 	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/6-read-best-rated.png</screenshot>
 	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/7-authors.png</screenshot>
 	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/8-rate-the-book.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/schiessle/book_library/main/screenshots/9-dashboard.png</screenshot>
 	<dependencies>
 		<php min-version="8.2"/>
 		<nextcloud min-version="32" max-version="36"/>
