@@ -20,6 +20,9 @@
 				</NcButton>
 			</div>
 		</NcAppSettingsSection>
+		<NcAppSettingsSection id="ereaders" :name="t('E-readers')">
+			<EreaderSettings />
+		</NcAppSettingsSection>
 		<NcAppSettingsSection
 			v-if="state.highlightProviders.length > 0"
 			id="highlight-sync"
@@ -41,6 +44,7 @@ import NcAppSettingsDialog from '@nextcloud/vue/components/NcAppSettingsDialog'
 import NcAppSettingsSection from '@nextcloud/vue/components/NcAppSettingsSection'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import FolderOutlineIcon from 'vue-material-design-icons/FolderOutline.vue'
+import EreaderSettings from './EreaderSettings.vue'
 import HighlightServiceSettings from './HighlightServiceSettings.vue'
 import { t } from '../l10n.js'
 import logger from '../logger.js'
@@ -50,6 +54,7 @@ export default {
 	name: 'SettingsDialog',
 
 	components: {
+		EreaderSettings,
 		FolderOutlineIcon,
 		HighlightServiceSettings,
 		NcAppSettingsDialog,

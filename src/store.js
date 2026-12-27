@@ -30,6 +30,8 @@ export const state = reactive({
 	lookup: loadState('book_library', 'lookup', { enabled: false, sources: [] }),
 	/** the services to import highlights from, e.g. the PocketBook cloud */
 	highlightProviders: loadState('book_library', 'highlightProviders', []),
+	/** the user's e-readers to send books to, and the address the mails come from */
+	ereaders: loadState('book_library', 'ereaders', { ereaders: [], sender: '' }),
 })
 
 /** the highlight services the user connected an account of */
@@ -324,6 +326,40 @@ export async function syncHighlights(book, provider, remoteId = null) {
 		showSuccess(n('Imported {count} highlight from {service}', 'Imported {count} highlights from {service}', result.added, { count: result.added, service: provider.name }))
 	}
 	return result
+}
+
+/**
+ * Replace the user's e-readers
+ *
+ * @param {object[]} ereaders all e-readers: id (for existing ones), name and email
+ * @return {Promise<boolean>} whether they were saved
+ */
+export async function saveEreaders(ereaders) {
+	try {
+		state.ereaders = await api.saveEreaders(ereaders)
+		return true
+	} catch (error) {
+		showError(api.errorMessage(error, t('Could not save the e-readers')))
+		return false
+	}
+}
+
+/**
+ * Send the EPUB file of a book to an e-reader by email
+ *
+ * @param {object} book the book
+ * @param {object} ereader the e-reader
+ */
+export async function sendToEreader(book, ereader) {
+	const progress = showLoading(t('Sending "{title}" to {ereader} …', { title: book.title, ereader: ereader.name }))
+	try {
+		await api.sendToEreader(book.id, ereader.id)
+		showSuccess(t('Sent "{title}" to {ereader}', { title: book.title, ereader: ereader.name }))
+	} catch (error) {
+		showError(api.errorMessage(error, t('Could not send "{title}" to {ereader}', { title: book.title, ereader: ereader.name })))
+	} finally {
+		progress.hideToast()
+	}
 }
 
 /**

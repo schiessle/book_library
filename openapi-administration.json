@@ -520,6 +520,10 @@
             "description": "The API used by the app's frontend. All endpoints work on the library of the logged in user."
         },
         {
+            "name": "ereader",
+            "description": "Send books to the user's e-readers by email, e.g. to a Kindle or a PocketBook"
+        },
+        {
             "name": "highlight_sync",
             "description": "Import the highlights made on an e-reader, e.g. a PocketBook, into the highlights.md of a book"
         },

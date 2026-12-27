@@ -25,6 +25,7 @@ Book library turns a folder in your Nextcloud into a book shelf: it shows your b
 - **Notes**: write notes about a book. They are shown formatted and edited with the editor of Nextcloud's Text app, in the sidebar or in a larger window. They are saved as a `README.md` next to the book, so you can also edit them in the Files app or the Text app
 - **Highlights**: keep the passages you highlighted while reading, for example exported from your reading app as Markdown. They are saved as `highlights.md` next to the book and shown formatted in their own tab, edited like the notes
 - **Highlight sync**: import the highlights and notes you made on a PocketBook e-reader or in the PocketBook app from the PocketBook cloud into the highlights of a book. Each sync adds only the new ones. Other apps can add more services, see below
+- **Send to your e-reader**: send the EPUB of a book by email to your Kindle, PocketBook or any other e-reader with an email address, see below
 - **Search and sort**: filter every list by title or author and sort it by title, author, date added, date finished or rating. Every list remembers its sort order
 - **Languages**: English and German, in the informal (du) and the formal (Sie) variant, following the language setting of each user
 - **Drag and drop upload**: drop EPUB files onto the app to add them, directly onto the shelf you are looking at
@@ -86,6 +87,23 @@ Connect your PocketBook cloud account in the library settings, section "Highligh
 ### Other e-readers
 
 Other apps can add services for other e-readers: they implement the login and fetching of the highlights, the Book library does the rest. See [Writing a highlight service](docs/highlight-providers.md).
+
+## Send to your e-reader
+
+Some e-readers have their own email address: a book sent to it as attachment shows up on the device. Add your e-readers in the library settings, section "E-readers", with a name and their address, then use "Send to …" in the menu of a book.
+
+- **Kindle**: the address ends with `@kindle.com`; you find it on Amazon under "Manage your content and devices" → "Preferences" → "Personal document settings". Amazon converts the EPUB.
+- **PocketBook**: the address ends with `@pbsync.com`; you get it when you activate "Send-to-PocketBook" on the device.
+- **Kobo and Tolino** have no such address.
+
+E-readers only accept mails from approved senders. The address of your Kindle or PocketBook account is approved already. For each e-reader you choose who sends the books:
+
+- **One of your accounts in the [Mail app](https://apps.nextcloud.com/apps/mail)**, if it is installed: the mail is sent from that account, through its mail server. Choose the account with the address of your e-reader account, and nothing else needs to be approved. The mail is kept in the account's sent folder, with the book.
+- **Nextcloud**: the mail is sent with the mail settings of Nextcloud, from its sender address, which the settings show. **Add that address to the approved senders of your e-reader**, otherwise the mails are ignored. PocketBook asks you by mail to approve a new sender the first time. Your own email address, if you set one in your personal settings, is used as reply-to.
+
+The mails can't be sent from your own address through the mail settings of Nextcloud: mail servers reject or filter mails from addresses they don't send for (SPF, DKIM, DMARC).
+
+EPUB files larger than 50 MB can't be sent; your mail server may allow less. The app can only tell whether the mail was sent, not whether the e-reader accepted it.
 
 ## Requirements
 
@@ -176,6 +194,7 @@ The app's frontend talks to an OCS API below `/ocs/v2.php/apps/book_library/api/
 - `lib/Highlights/`: the highlight sync: the interface for services, matching books, formatting and `HighlightSyncService`; `PocketBook/` is the PocketBook cloud
 - `lib/Controller/ApiController.php`: the OCS API
 - `lib/Listener/UserDeletedListener.php`: removes the data of deleted users
+- `lib/Ereader/`: sending books to e-readers by email
 - `src/`: the Vue frontend
 - `docs/`: documentation for developers, e.g. [how to write a highlight service](docs/highlight-providers.md)
 - `tests/`: PHPUnit tests

@@ -66,6 +66,26 @@ namespace OCA\BookLibrary;
  *     authors: list<string>,
  * }
  *
+ * @psalm-type BookLibraryEreader = array{
+ *     id: string,
+ *     type: 'email',
+ *     name: string,
+ *     email: string,
+ *     sender: string,
+ * }
+ *
+ * @psalm-type BookLibraryEreaderSender = array{
+ *     id: string,
+ *     label: string,
+ *     address: string,
+ * }
+ *
+ * @psalm-type BookLibraryEreaderSettings = array{
+ *     ereaders: list<BookLibraryEreader>,
+ *     sender: string,
+ *     senders: list<BookLibraryEreaderSender>,
+ * }
+ *
  * @psalm-type BookLibraryShelf = array{
  *     name: string,
  *     count: int,
