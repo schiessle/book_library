@@ -12,6 +12,7 @@ namespace OCA\BookLibrary\Highlights\PocketBook;
 use OCA\BookLibrary\Lookup\HttpFetcher;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
+use OCP\IConfig;
 
 /**
  * The API of the PocketBook cloud (cloud.pocketbook.digital). It is not
@@ -33,6 +34,7 @@ class PocketBookClient {
 
 	public function __construct(
 		private IClientService $clientService,
+		private IConfig $config,
 	) {
 	}
 
@@ -177,6 +179,9 @@ class PocketBookClient {
 	 * @throws PocketBookException with the HTTP status as code, 0 if the cloud could not be reached
 	 */
 	private function request(string $method, string $path, array $options): IResponse {
+		if (!$this->config->getSystemValueBool('has_internet_connection', true)) {
+			throw new PocketBookException('The server has no internet connection (has_internet_connection)', 0);
+		}
 		$options['timeout'] = self::TIMEOUT;
 		$options['headers'] = [
 			...($options['headers'] ?? []),

@@ -81,21 +81,11 @@ Connect your PocketBook cloud account in the library settings, section "Highligh
 - The first time, the app looks for the book in your account by the EPUB file (its MD5 hash, name or size), the ISBN or the title and author. If that is not clear, you choose the book from a list. The choice is remembered.
 - The highlights are sorted by their position in the book. Into an empty `highlights.md` they are written as they are; later syncs append only the highlights that are new, below a heading like "PocketBook sync 27.12.2026". Highlights whose text is already in the file, for example imported with another tool, are skipped. Each highlight is imported once, so a highlight you deleted from the file doesn't come back. If you delete or empty the whole `highlights.md`, the next sync starts over and imports all highlights again.
 - The PocketBook cloud has no public API. The app uses the API of the PocketBook web reader, as found out by the [PocketBook Cloud Highlight Importer](https://github.com/lenalebt/obsidian-pocketbook-cloud-highlight-importer) for Obsidian. PocketBook can change it at any time, which would break the sync until the app is updated.
+- The requests to the PocketBook cloud come from the Nextcloud server. They respect the `has_internet_connection` system setting and the proxy of the instance.
 
 ### Other e-readers
 
-Other apps can add services for other e-readers. A service implements `OCA\BookLibrary\Highlights\IHighlightProvider`: it describes the fields of its login form, connects the account, lists the books in the account and returns their highlights. Everything else — finding the book, sorting and formatting the highlights, appending them to `highlights.md` and remembering which were imported — is done by the Book library. Register the service in a listener for `RegisterHighlightProvidersEvent`:
-
-```php
-$context->registerEventListener(RegisterHighlightProvidersEvent::class, RegisterMyReaderListener::class);
-
-// RegisterMyReaderListener::handle()
-if ($event instanceof RegisterHighlightProvidersEvent) {
-	$event->register(MyReaderProvider::class);
-}
-```
-
-See `lib/Highlights/IHighlightProvider.php` and `lib/Highlights/PocketBook/` for an example.
+Other apps can add services for other e-readers: they implement the login and fetching of the highlights, the Book library does the rest. See [Writing a highlight service](docs/highlight-providers.md).
 
 ## Requirements
 
@@ -187,6 +177,7 @@ The app's frontend talks to an OCS API below `/ocs/v2.php/apps/book_library/api/
 - `lib/Controller/ApiController.php`: the OCS API
 - `lib/Listener/UserDeletedListener.php`: removes the data of deleted users
 - `src/`: the Vue frontend
+- `docs/`: documentation for developers, e.g. [how to write a highlight service](docs/highlight-providers.md)
 - `tests/`: PHPUnit tests
 
 ## License
