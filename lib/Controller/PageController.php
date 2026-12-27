@@ -41,9 +41,12 @@ class PageController extends Controller {
 		Util::addScript(Application::APP_ID, Application::APP_ID . '-main');
 		Util::addStyle(Application::APP_ID, Application::APP_ID . '-main');
 		// the editor of the Text app for notes and highlights, if it is enabled
-		if (class_exists(LoadEditor::class)) {
+		$textEditor = class_exists(LoadEditor::class);
+		if ($textEditor) {
 			$this->eventDispatcher->dispatchTyped(new LoadEditor());
 		}
+		// its script can run after the app's, the app waits for it
+		$this->initialState->provideInitialState('textEditor', $textEditor);
 		$this->initialState->provideInitialState('lookup', [
 			'enabled' => $this->lookup->isEnabled(),
 			'sources' => array_values(array_map(fn ($source) => $source->name(), $this->lookup->sources())),

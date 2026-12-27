@@ -84,6 +84,7 @@
 
 <script>
 import { showError } from '@nextcloud/dialogs'
+import { loadState } from '@nextcloud/initial-state'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import NcModal from '@nextcloud/vue/components/NcModal'
@@ -122,14 +123,30 @@ const KINDS = {
 	},
 }
 
+/** whether the Text app is enabled and its editor is loaded into the page (see PageController) */
+const TEXT_EDITOR_EXPECTED = loadState('book_library', 'textEditor', false)
+/** how long to wait for the script of the Text app */
+const TEXT_EDITOR_TIMEOUT = 10000
+
 /**
- * The editor of the Text app, if it is enabled (see PageController)
+ * The editor of the Text app. Its script can run after this app's: when
+ * the page is opened with a book in the sidebar, the editor is needed
+ * before it is there, so wait for it.
  *
- * @return {((options: object) => Promise<object>)|null} OCA.Text.createMarkdownContentEditor
+ * @return {Promise<((options: object) => Promise<object>)|null>} OCA.Text.createMarkdownContentEditor, null if the Text app is not available
  */
-function textEditorFactory() {
-	const factory = window.OCA?.Text?.createMarkdownContentEditor
-	return typeof factory === 'function' ? factory : null
+async function textEditorFactory() {
+	const started = Date.now()
+	for (;;) {
+		const factory = window.OCA?.Text?.createMarkdownContentEditor
+		if (typeof factory === 'function') {
+			return factory
+		}
+		if (!TEXT_EDITOR_EXPECTED || Date.now() - started > TEXT_EDITOR_TIMEOUT) {
+			return null
+		}
+		await new Promise((resolve) => setTimeout(resolve, 100))
+	}
 }
 
 /**
@@ -179,7 +196,7 @@ export default {
 			editing: false,
 			expanded: false,
 			timer: null,
-			hasTextEditor: textEditorFactory() !== null,
+			hasTextEditor: TEXT_EDITOR_EXPECTED,
 			headingId: `book-notes-heading-${Math.random().toString(36).slice(2)}`,
 		}
 	},
@@ -266,8 +283,17 @@ export default {
 		 */
 		async mountEditor(name, ref) {
 			const element = this.$refs[ref]
-			const factory = textEditorFactory()
-			if (!element || !factory || this.editors[name]) {
+			if (!element || this.editors[name]) {
+				return
+			}
+			const factory = await textEditorFactory()
+			if (!factory) {
+				logger.error('The editor of the Text app did not load')
+				this.hasTextEditor = false
+				return
+			}
+			// closed, or mounted by another call, while waiting
+			if (this.$refs[ref] !== element || this.editors[name]) {
 				return
 			}
 			try {
