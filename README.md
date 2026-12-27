@@ -28,6 +28,7 @@ Book library turns a folder in your Nextcloud into a book shelf: it shows your b
 - **Send to your e-reader**: send the EPUB of a book by email to your Kindle, PocketBook or any other e-reader with an email address, see below
 - **Search and sort**: filter every list by title or author and sort it by title, author, date added, date finished or rating. Every list remembers its sort order
 - **Nextcloud search**: find books by title or author, authors, shelves and tags in the search at the top of every Nextcloud page, or only those with the "Books" type filter, and open them in the app
+- **Dashboard**: two widgets for the Nextcloud dashboard: "Up next" with the next books on your list, and "Recently finished", which also tells you which of these books have no rating or notes yet
 - **Languages**: English and German, in the informal (du) and the formal (Sie) variant, following the language setting of each user
 - **Drag and drop upload**: drop EPUB files onto the app to add them, directly onto the shelf you are looking at
 

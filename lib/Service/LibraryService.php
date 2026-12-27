@@ -805,6 +805,19 @@ class LibraryService {
 		return $shelves;
 	}
 
+	/**
+	 * Whether the book has notes, without reading the rest of the book folder
+	 */
+	public function hasNotes(IUser $user, int $id): bool {
+		try {
+			$folder = $this->findLibraryFolder($user)?->getFirstNodeById($id);
+			$notes = $folder instanceof Folder ? $folder->get(self::NOTES_FILE) : null;
+			return $notes instanceof File && $notes->getSize() > 0;
+		} catch (LibraryException|NotFoundException) {
+			return false;
+		}
+	}
+
 	public function hasBook(IUser $user, int $id): bool {
 		try {
 			$this->mapper->findByFolderId($user->getUID(), $id);
