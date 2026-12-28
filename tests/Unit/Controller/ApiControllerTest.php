@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\BookLibrary\Tests\Unit\Controller;
 
 use OCA\BookLibrary\Controller\ApiController;
+use OCA\BookLibrary\Service\DuplicateBookException;
 use OCA\BookLibrary\Service\LibraryException;
 use OCA\BookLibrary\Service\LibraryService;
 use OCP\AppFramework\Http;
@@ -94,5 +95,18 @@ class ApiControllerTest extends TestCase {
 
 		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
 		$this->assertSame(['message' => 'No file was uploaded'], $response->getData());
+	}
+
+	public function testAnUploadedDuplicateIsNotAddedButReturned(): void {
+		$this->request->method('getUploadedFile')->with('book')->willReturn(['tmp_name' => '/tmp/x', 'name' => 'emma.epub', 'error' => UPLOAD_ERR_OK]);
+		$book = ['id' => 7, 'title' => 'Emma'];
+		$this->library->expects($this->once())->method('importBook')
+			->with($this->user, '/tmp/x', 'emma.epub', null, false)
+			->willThrowException(new DuplicateBookException('"Emma" is already in your library', $book));
+
+		$response = $this->controller->upload();
+
+		$this->assertSame(Http::STATUS_CONFLICT, $response->getStatus());
+		$this->assertSame(['message' => '"Emma" is already in your library', 'book' => $book], $response->getData());
 	}
 }

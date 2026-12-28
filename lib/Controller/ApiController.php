@@ -12,6 +12,7 @@ namespace OCA\BookLibrary\Controller;
 use OCA\BookLibrary\AppInfo\Application;
 use OCA\BookLibrary\ResponseDefinitions;
 use OCA\BookLibrary\Service\BookMetadata;
+use OCA\BookLibrary\Service\DuplicateBookException;
 use OCA\BookLibrary\Service\LibraryException;
 use OCA\BookLibrary\Service\LibraryService;
 use OCP\AppFramework\Http;
@@ -32,6 +33,7 @@ use Psr\Log\LoggerInterface;
  * the logged in user.
  *
  * @psalm-import-type BookLibraryBook from ResponseDefinitions
+ * @psalm-import-type BookLibraryDuplicate from ResponseDefinitions
  * @psalm-import-type BookLibraryError from ResponseDefinitions
  * @psalm-import-type BookLibraryLibrary from ResponseDefinitions
  */
@@ -112,12 +114,17 @@ class ApiController extends OCSController {
 	/**
 	 * Upload a new book
 	 *
-	 * The EPUB file is sent as multipart form field "book".
+	 * The EPUB file is sent as multipart form field "book". Unless
+	 * allowDuplicate is set, a book which is in the library already, with
+	 * the same ISBN or the same title and author, is not added: the answer
+	 * is the book in the library, to add the file to it or add it anyway.
 	 *
 	 * @param ?string $shelf Shelf to put the book on, none if empty
-	 * @return DataResponse<Http::STATUS_CREATED, BookLibraryBook, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
+	 * @param bool $allowDuplicate Add the book even if it is in the library already
+	 * @return DataResponse<Http::STATUS_CREATED, BookLibraryBook, array{}>|DataResponse<Http::STATUS_CONFLICT, BookLibraryDuplicate, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
 	 *
 	 * 201: The book was added to the library
+	 * 409: The book is in the library already, nothing was added
 	 * 400: No valid EPUB file was uploaded or the shelf name is invalid
 	 * 403: Not allowed to write to the library folder
 	 * 404: Book or shelf not found
@@ -126,11 +133,15 @@ class ApiController extends OCSController {
 	 */
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/books')]
-	public function upload(?string $shelf = null): DataResponse {
-		return $this->handle(function (IUser $user) use ($shelf) {
-			$file = $this->uploadedFile('book');
-			return $this->library->importBook($user, $file['tmp_name'], $file['name'], $shelf);
-		}, Http::STATUS_CREATED);
+	public function upload(?string $shelf = null, bool $allowDuplicate = false): DataResponse {
+		try {
+			return $this->handle(function (IUser $user) use ($shelf, $allowDuplicate) {
+				$file = $this->uploadedFile('book');
+				return $this->library->importBook($user, $file['tmp_name'], $file['name'], $shelf, $allowDuplicate);
+			}, Http::STATUS_CREATED);
+		} catch (DuplicateBookException $e) {
+			return new DataResponse(['message' => $e->getMessage(), 'book' => $e->book], Http::STATUS_CONFLICT);
+		}
 	}
 
 	/**
@@ -519,6 +530,9 @@ class ApiController extends OCSController {
 			// all endpoints require a logged in user, so this can't happen
 			$user = $this->userSession->getUser() ?? throw new \LogicException('No user is logged in');
 			return new DataResponse($callback($user), $status);
+		} catch (DuplicateBookException $e) {
+			// only uploads answer with the book in the library
+			throw $e;
 		} catch (LibraryException $e) {
 			return new DataResponse(['message' => $e->getMessage()], $e->getStatus());
 		} catch (LockedException) {

@@ -75,6 +75,7 @@ class LibraryService {
 		private IL10N $l10n,
 		private ITempManager $tempManager,
 		private HistoryService $history,
+		private BookComparer $comparer,
 		private LoggerInterface $logger,
 	) {
 	}
@@ -258,11 +259,17 @@ class LibraryService {
 
 	/**
 	 * Import an uploaded epub into the library.
+	 *
+	 * @param bool $allowDuplicate add it even if the book is in the library already
 	 * @return BookLibraryBook
+	 * @throws DuplicateBookException if the book is in the library already, nothing is added then
 	 */
-	public function importBook(IUser $user, string $tmpPath, string $fileName, ?string $shelf): array {
+	public function importBook(IUser $user, string $tmpPath, string $fileName, ?string $shelf, bool $allowDuplicate = true): array {
 		$fileName = basename($fileName);
 		$meta = $this->parseUploadedEpub($tmpPath, $fileName);
+		if (!$allowDuplicate) {
+			$this->checkDuplicate($user, $meta);
+		}
 
 		$root = $this->getLibraryFolder($user);
 		$parent = $shelf !== null && $shelf !== '' ? $this->getShelfFolder($root, $shelf, true) : $root;
@@ -273,6 +280,22 @@ class LibraryService {
 		$entry = new BookEntry($bookFolder, $parent === $root ? null : $parent->getName(), $file, null, null);
 		$this->saveMetadata($user, $entry, null, $meta, time());
 		return $this->getBook($user, $bookFolder->getId());
+	}
+
+	/**
+	 * @throws DuplicateBookException if the book is in the library already
+	 */
+	private function checkDuplicate(IUser $user, BookMetadata $meta): void {
+		$duplicate = $this->comparer->findDuplicate($meta, $this->mapper->findAllForUser($user->getUID()));
+		if ($duplicate === null) {
+			return;
+		}
+		try {
+			$book = $this->getBook($user, $duplicate->getFolderId());
+		} catch (LibraryException) {
+			return; // removed from the library meanwhile
+		}
+		throw new DuplicateBookException($this->l10n->t('"%s" is already in your library', [$book['title']]), $book);
 	}
 
 	/**

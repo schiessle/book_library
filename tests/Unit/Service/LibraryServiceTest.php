@@ -12,6 +12,7 @@ namespace OCA\BookLibrary\Tests\Unit\Service;
 use OCA\BookLibrary\Db\Book;
 use OCA\BookLibrary\Db\BookMapper;
 use OCA\BookLibrary\Db\HighlightLinkMapper;
+use OCA\BookLibrary\Service\BookComparer;
 use OCA\BookLibrary\Service\BookEntry;
 use OCA\BookLibrary\Service\BookMetadata;
 use OCA\BookLibrary\Service\CoverService;
@@ -89,6 +90,7 @@ class LibraryServiceTest extends TestCase {
 			$l10n,
 			$this->createMock(ITempManager::class),
 			$history,
+			new BookComparer(),
 			$this->createMock(LoggerInterface::class),
 		);
 	}
