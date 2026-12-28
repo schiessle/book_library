@@ -39,12 +39,6 @@
 				</template>
 				{{ t('Sync highlights from {service}', { service: provider.name }) }}
 			</NcActionButton>
-			<NcActionButton v-if="isPaper" closeAfterClick @click="$refs.epubInput.click()">
-				<template #icon>
-					<BookArrowUpOutlineIcon :size="20" />
-				</template>
-				{{ t('Add EPUB file') }}
-			</NcActionButton>
 			<NcActionLink :href="filesUrl">
 				<template #icon>
 					<FolderOutlineIcon :size="20" />
@@ -61,7 +55,7 @@
 				</template>
 				{{ t('Send to {ereader}', { ereader: ereader.name }) }}
 			</NcActionButton>
-			<NcActionLink v-if="!isPaper" :href="download" :download="book.fileName">
+			<NcActionLink v-if="book.fileId" :href="download" :download="book.fileName">
 				<template #icon>
 					<DownloadIcon :size="20" />
 				</template>
@@ -188,6 +182,8 @@
 				<p v-if="inUpNext" class="book-details__hint">
 					{{ t('Position {position} in Up next', { position: upNextPosition }) }}
 				</p>
+
+				<BookFormats :book="book" @addEpub="$refs.epubInput.click()" />
 
 				<NcSelect
 					:modelValue="shelfOption"
@@ -323,7 +319,6 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
 import NcRadioGroupButton from '@nextcloud/vue/components/NcRadioGroupButton'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
-import BookArrowUpOutlineIcon from 'vue-material-design-icons/BookArrowUpOutline.vue'
 import BookmarkIcon from 'vue-material-design-icons/Bookmark.vue'
 import BookmarkOutlineIcon from 'vue-material-design-icons/BookmarkOutline.vue'
 import CalendarEditOutlineIcon from 'vue-material-design-icons/CalendarEditOutline.vue'
@@ -345,6 +340,7 @@ import SyncIcon from 'vue-material-design-icons/Sync.vue'
 import AuthorLinks from './AuthorLinks.vue'
 import BookCover from './BookCover.vue'
 import BookDetailsDialog from './BookDetailsDialog.vue'
+import BookFormats from './BookFormats.vue'
 import BookGrid from './BookGrid.vue'
 import BookNotes from './BookNotes.vue'
 import RemoteBookDialog from './RemoteBookDialog.vue'
@@ -375,9 +371,9 @@ export default {
 	name: 'BookSidebar',
 
 	components: {
-		BookArrowUpOutlineIcon,
 		BookCover,
 		BookDetailsDialog,
+		BookFormats,
 		AuthorLinks,
 		BookGrid,
 		BookNotes,
@@ -460,10 +456,6 @@ export default {
 
 		isUnread() {
 			return this.book.status === STATUS_UNREAD
-		},
-
-		isPaper() {
-			return this.book.format === 'paper'
 		},
 
 		download() {
@@ -550,7 +542,6 @@ export default {
 
 		fileInfo() {
 			return [
-				{ label: t('Format'), value: this.isPaper ? t('Paper book') : t('Ebook (EPUB)') },
 				{ label: t('Added'), value: new Date(this.book.addedAt * 1000).toLocaleDateString() },
 				{ label: t('File'), value: this.book.fileName },
 				{ label: t('Size'), value: this.book.size === null ? null : formatFileSize(this.book.size) },

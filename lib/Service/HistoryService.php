@@ -88,13 +88,13 @@ class HistoryService {
 	 * still knows the book after it was deleted or changed. Callers add the
 	 * shelf, where it is known.
 	 *
-	 * @return array{title: ?string, authors: list<string>, format: string, language?: string, published?: string}
+	 * @return array{title: ?string, authors: list<string>, formats: list<string>, language?: string, published?: string}
 	 */
 	public static function snapshot(Book $book): array {
 		$snapshot = [
 			'title' => $book->getTitle(),
 			'authors' => array_column($book->getAuthorList(), 'name'),
-			'format' => $book->getFileId() === null ? 'paper' : 'ebook',
+			'formats' => $book->getFormatList(),
 		];
 		if ($book->getLanguage() !== null) {
 			$snapshot['language'] = $book->getLanguage();

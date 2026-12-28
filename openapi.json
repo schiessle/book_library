@@ -40,7 +40,8 @@
                 "type": "object",
                 "required": [
                     "id",
-                    "format",
+                    "formats",
+                    "links",
                     "fileId",
                     "fileName",
                     "folderName",
@@ -71,12 +72,22 @@
                         "type": "integer",
                         "format": "int64"
                     },
-                    "format": {
-                        "type": "string",
-                        "enum": [
-                            "ebook",
-                            "paper"
-                        ]
+                    "formats": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "paper",
+                                "ebook",
+                                "audio"
+                            ]
+                        }
+                    },
+                    "links": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Link"
+                        }
                     },
                     "fileId": {
                         "type": "integer",
@@ -488,6 +499,24 @@
                         "items": {
                             "$ref": "#/components/schemas/LooseFile"
                         }
+                    }
+                }
+            },
+            "Link": {
+                "type": "object",
+                "required": [
+                    "format",
+                    "url"
+                ],
+                "properties": {
+                    "format": {
+                        "type": "string",
+                        "enum": [
+                            "audio"
+                        ]
+                    },
+                    "url": {
+                        "type": "string"
                     }
                 }
             },
@@ -1586,8 +1615,8 @@
         "/ocs/v2.php/apps/book_library/api/v1/books/paper": {
             "post": {
                 "operationId": "api-create-paper-book",
-                "summary": "Add a paper book",
-                "description": "Creates a book folder with a metadata.opf file. The other fields are the same as for changing a book.",
+                "summary": "Add a book without EPUB file",
+                "description": "Creates a book folder with a metadata.opf file, e.g. for a paper book or an audiobook. The other fields are the same as for changing a book; without formats it is a paper book.",
                 "tags": [
                     "api"
                 ],
@@ -1849,8 +1878,8 @@
         "/ocs/v2.php/apps/book_library/api/v1/books/{id}/epub": {
             "post": {
                 "operationId": "api-add-epub",
-                "summary": "Add the EPUB file to a paper book",
-                "description": "The EPUB file is sent as multipart form field \"book\". Afterwards the book is an ebook, the metadata entered for the paper book is kept.",
+                "summary": "Add the EPUB file to a book without one",
+                "description": "The EPUB file is sent as multipart form field \"book\". Afterwards the book is an ebook as well, the metadata entered before is kept.",
                 "tags": [
                     "api"
                 ],
@@ -2597,7 +2626,7 @@
             "put": {
                 "operationId": "api-update-book",
                 "summary": "Change a book",
-                "description": "Only the fields which are sent are changed: title, authors (list of names), isbn, language (e.g. \"en\"), publisher, published (e.g. a year) and description are written to the metadata.opf in the book folder; for ebooks empty values fall back to the EPUB's metadata. shelf (string, empty for none), tags (list of tag names, missing tags are created), status (unread, reading, read or dnf), finishedAt (unix timestamp, null for a book read earlier without date, read books only; a book marked as read is finished now), upNext (bool) and rating (1 to 5, empty for none, read books only).",
+                "description": "Only the fields which are sent are changed: title, authors (list of names), isbn, language (e.g. \"en\"), publisher, published (e.g. a year) and description are written to the metadata.opf in the book folder; for ebooks empty values fall back to the EPUB's metadata. shelf (string, empty for none), tags (list of tag names, missing tags are created), status (unread, reading, read or dnf), finishedAt (unix timestamp, null for a book read earlier without date, read books only; a book marked as read is finished now), upNext (bool) and rating (1 to 5, empty for none, read books only). formats (list of paper, ebook and audio; a book with EPUB file is always an ebook) and links (object with a URL for audio, empty to remove it; a link adds its format) are written to the metadata.opf as well.",
                 "tags": [
                     "api"
                 ],

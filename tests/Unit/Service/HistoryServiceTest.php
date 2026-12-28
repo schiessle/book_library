@@ -84,13 +84,13 @@ class HistoryServiceTest extends TestCase {
 		$this->assertSame([
 			'title' => 'Emma',
 			'authors' => ['Jane Austen'],
-			'format' => 'paper',
+			'formats' => ['paper'],
 			'published' => '1815',
 		], HistoryService::snapshot($book));
 
 		$book->setFileId(7);
 		$book->setLanguage('en');
-		$this->assertSame('ebook', HistoryService::snapshot($book)['format']);
+		$this->assertSame(['ebook'], HistoryService::snapshot($book)['formats']);
 		$this->assertSame('en', HistoryService::snapshot($book)['language']);
 	}
 }

@@ -10,9 +10,13 @@
 			:title="book.author ? `${book.title} – ${book.author}` : book.title">
 			<span class="book-card__cover">
 				<BookCover :book="book" />
-				<span v-if="isPaper" class="book-card__format" :title="t('Paper book')">
-					<BookVariantIcon :size="16" />
-					<span class="hidden-visually">{{ t('Paper book') }}</span>
+				<span v-if="formats.length" class="book-card__format" :title="formatsLabel">
+					<component
+						:is="format.icon"
+						v-for="format in formats"
+						:key="format.value"
+						:size="16" />
+					<span class="hidden-visually">{{ formatsLabel }}</span>
 				</span>
 				<span
 					v-if="!isUnread"
@@ -58,11 +62,11 @@
 import NcButton from '@nextcloud/vue/components/NcButton'
 import BookmarkIcon from 'vue-material-design-icons/Bookmark.vue'
 import BookmarkOutlineIcon from 'vue-material-design-icons/BookmarkOutline.vue'
-import BookVariantIcon from 'vue-material-design-icons/BookVariant.vue'
 import StarIcon from 'vue-material-design-icons/Star.vue'
 import StarOutlineIcon from 'vue-material-design-icons/StarOutline.vue'
 import AuthorLinks from './AuthorLinks.vue'
 import BookCover from './BookCover.vue'
+import { FORMAT_EBOOK, formatInfo } from '../formats.js'
 import { n } from '../l10n.js'
 import { STATUS_UNREAD, statusInfo, visibleRating } from '../status.js'
 import { updateReading } from '../store.js'
@@ -75,7 +79,6 @@ export default {
 		BookCover,
 		BookmarkIcon,
 		BookmarkOutlineIcon,
-		BookVariantIcon,
 		NcButton,
 		StarIcon,
 		StarOutlineIcon,
@@ -93,8 +96,17 @@ export default {
 			return this.book.status === STATUS_UNREAD
 		},
 
-		isPaper() {
-			return this.book.format === 'paper'
+		/** the formats, unless it is only an ebook, as most books are */
+		formats() {
+			const formats = this.book.formats
+			if (formats.length === 1 && formats[0] === FORMAT_EBOOK) {
+				return []
+			}
+			return formats.map(formatInfo)
+		},
+
+		formatsLabel() {
+			return this.formats.map((format) => format.label).join(', ')
 		},
 
 		active() {
@@ -186,7 +198,7 @@ export default {
 	box-shadow: 0 0 4px var(--color-box-shadow);
 }
 
-/* paper books are marked on the top left corner of the cover */
+/* the formats of books which are not just an ebook are shown on the top left corner of the cover */
 .book-card__format {
 	position: absolute;
 	top: calc(2 * var(--default-grid-baseline));
@@ -194,9 +206,11 @@ export default {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: 26px;
+	gap: 2px;
+	min-width: 26px;
 	height: 26px;
-	border-radius: 50%;
+	padding: 0 5px;
+	border-radius: 13px;
 	background-color: var(--color-main-background);
 	color: var(--color-main-text);
 	box-shadow: 0 0 4px var(--color-box-shadow);

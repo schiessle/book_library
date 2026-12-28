@@ -91,9 +91,15 @@ namespace OCA\BookLibrary;
  *     count: int,
  * }
  *
+ * @psalm-type BookLibraryLink = array{
+ *     format: 'audio',
+ *     url: string,
+ * }
+ *
  * @psalm-type BookLibraryBook = array{
  *     id: int,
- *     format: 'ebook'|'paper',
+ *     formats: list<'paper'|'ebook'|'audio'>,
+ *     links: list<BookLibraryLink>,
  *     fileId: ?int,
  *     fileName: ?string,
  *     folderName: string,

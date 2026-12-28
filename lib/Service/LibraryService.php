@@ -58,6 +58,7 @@ class LibraryService {
 	private const EPUB_MIME = 'application/epub+zip';
 	private const MAX_OPF_SIZE = 5 * 1024 * 1024;
 	private const MAX_COVER_SIZE = 15 * 1024 * 1024;
+	private const MAX_LINK_LENGTH = 2048;
 	/** maximum number of books parsed in a single request */
 	private const PARSE_BUDGET = 25;
 
@@ -275,15 +276,17 @@ class LibraryService {
 	}
 
 	/**
-	 * Add a paper book: a book folder with a metadata.opf file
+	 * Add a book without EPUB file, e.g. a paper book or an audiobook: a
+	 * book folder with a metadata.opf file
 	 *
-	 * @param array<string, mixed> $data title (required), authors, isbn, language, publisher, published, description and shelf
+	 * @param array<string, mixed> $data title (required), authors, isbn, language, publisher, published, description, shelf, formats (paper if missing) and links
 	 * @return BookLibraryBook
 	 */
 	public function createPaperBook(IUser $user, array $data): array {
 		$meta = new BookMetadata();
 		// the title is checked even if it is missing
 		$this->applyMetadataChanges($meta, array_intersect_key($data, array_flip(BookMetadata::EDITABLE)) + ['title' => null], [], true);
+		$this->applyFormatChanges($meta, array_intersect_key($data, array_flip(['formats', 'links'])), false);
 		$shelf = $this->nullIfEmpty($data['shelf'] ?? null);
 
 		$root = $this->getLibraryFolder($user);
@@ -309,6 +312,12 @@ class LibraryService {
 			throw new LibraryException($this->l10n->t('This book already has an EPUB file'));
 		}
 		$folder = $entry->folder;
+		$opfMeta = $entry->opf === null ? null : $this->readOpf($entry->opf);
+		if ($opfMeta !== null && $opfMeta->formats === null) {
+			// the user has the paper book and now the ebook as well
+			$opfMeta->formats = [BookMetadata::PAPER];
+			$this->writeOpf($entry, $opfMeta);
+		}
 		$this->storeUpload($folder, $tmpPath, $folder->getNonExistingName($this->filenameValidator->sanitizeFilename($fileName)));
 		return $this->reindex($user, $root, $id);
 	}
@@ -406,10 +415,11 @@ class LibraryService {
 	 * anything is changed. The files are changed first, as that is what
 	 * fails most likely (permissions, locks), the index is saved last.
 	 *
-	 * Changes of the metadata (title, authors, ISBN, ...) are written to the
-	 * book's metadata.opf, so they are kept with the book.
+	 * Changes of the metadata (title, authors, ISBN, ...), the formats and
+	 * the links are written to the book's metadata.opf, so they are kept
+	 * with the book.
 	 *
-	 * @param array<string, mixed> $data the fields of BookMetadata::EDITABLE and shelf, tags, status, finishedAt, upNext, rating
+	 * @param array<string, mixed> $data the fields of BookMetadata::EDITABLE and shelf, tags, status, finishedAt, upNext, rating, formats, links
 	 * @return BookLibraryBook
 	 */
 	public function updateBook(IUser $user, int $id, array $data): array {
@@ -423,14 +433,16 @@ class LibraryService {
 		$before = clone $book;
 
 		$metadataChanges = array_intersect_key($data, array_flip(BookMetadata::EDITABLE));
+		$formatChanges = array_intersect_key($data, array_flip(['formats', 'links']));
 		$opfMeta = null;
-		if ($metadataChanges !== []) {
+		if ($metadataChanges !== [] || $formatChanges !== []) {
 			$opfMeta = new BookMetadata();
 			if ($entry->opf !== null) {
 				$opfMeta = $this->readOpf($entry->opf)
 					?? throw new LibraryException($this->l10n->t('The file %s of this book can not be read', [self::OPF_FILE]));
 			}
 			$this->applyMetadataChanges($opfMeta, $metadataChanges, $book->getAuthorList(), $entry->isPaper());
+			$this->applyFormatChanges($opfMeta, $formatChanges, !$entry->isPaper());
 		}
 		if (array_key_exists('status', $data)) {
 			$this->setStatus($book, (string)$data['status']);
@@ -469,9 +481,19 @@ class LibraryService {
 			$entry->folder->move($target->getPath() . '/' . $target->getNonExistingName($entry->folder->getName()));
 		}
 		if ($opfMeta !== null) {
+			// the index was up to date before the change, so only what changed has to be read
+			$upToDate = $book->getSourceVersion() === $entry->sourceVersion();
 			// the folder might have been moved, so look it up again
 			$this->writeOpf($this->findEntry($root, $id), $opfMeta);
-			$this->index($user, $this->findEntry($root, $id), $book);
+			$changed = $this->findEntry($root, $id);
+			if ($metadataChanges === [] && $upToDate) {
+				// only the formats or links: reading the EPUB and the cover again would be slow
+				$this->setFormats($book, $changed, $opfMeta);
+				$book->setSourceVersion($changed->sourceVersion());
+				$this->mapper->update($book);
+			} else {
+				$this->index($user, $changed, $book);
+			}
 		} elseif ($book->getUpdatedFields() !== []) {
 			$this->mapper->update($book);
 		}
@@ -557,6 +579,56 @@ class LibraryService {
 					break;
 			}
 		}
+	}
+
+	/**
+	 * Validate the changed formats and links and apply them. A link adds its
+	 * format, links of formats the book is not owned in are removed.
+	 *
+	 * @param array<string, mixed> $changes formats: list of BookMetadata::FORMATS,
+	 *                                      links: URL (empty to remove) by format
+	 * @throws LibraryException if a value is invalid
+	 */
+	private function applyFormatChanges(BookMetadata $meta, array $changes, bool $hasEpub): void {
+		if ($changes === []) {
+			return;
+		}
+		$formats = $meta->formats ?? ($hasEpub ? [] : [BookMetadata::PAPER]);
+		if (array_key_exists('formats', $changes)) {
+			$formats = $changes['formats'];
+			if (!is_array($formats) || array_diff($formats, BookMetadata::FORMATS) !== []) {
+				throw new LibraryException($this->l10n->t('Unknown format'));
+			}
+		}
+		if (array_key_exists('links', $changes)) {
+			if (!is_array($changes['links'])) {
+				throw new LibraryException($this->l10n->t('Invalid value for %s', ['links']));
+			}
+			foreach ($changes['links'] as $format => $url) {
+				if (!in_array($format, BookMetadata::LINK_FORMATS, true) || ($url !== null && !is_string($url))) {
+					throw new LibraryException($this->l10n->t('Invalid value for %s', ['links']));
+				}
+				$url = $this->nullIfEmpty($url);
+				if ($url === null) {
+					unset($meta->links[$format]);
+					continue;
+				}
+				if (mb_strlen($url) > self::MAX_LINK_LENGTH || !EpubParser::isWebLink($url)) {
+					throw new LibraryException($this->l10n->t('Please enter a link starting with https://'));
+				}
+				$meta->links[$format] = $url;
+				$formats[] = $format;
+			}
+		}
+		if (!$hasEpub && array_intersect(BookMetadata::FORMATS, $formats) === []) {
+			throw new LibraryException($this->l10n->t('A book needs at least one format'));
+		}
+		if ($hasEpub) {
+			// the EPUB file makes it an ebook, without it the book isn't one any more
+			$formats = array_diff($formats, [BookMetadata::EBOOK]);
+		}
+		$meta->formats = array_values(array_intersect(BookMetadata::FORMATS, $formats));
+		$meta->links = array_intersect_key($meta->links, array_flip($meta->effectiveFormats($hasEpub)));
 	}
 
 	/**
@@ -1122,6 +1194,7 @@ class LibraryService {
 		$book->setPublished($this->truncate($meta->published, Book::PUBLISHED_MAX_LENGTH));
 		$book->setDescription($meta->description);
 		$book->setHasCover($meta->cover !== null && $this->covers->store($folderId, $meta->cover));
+		$this->setFormats($book, $entry, $meta);
 		$book->setSourceVersion($entry->sourceVersion());
 		if ($isNew) {
 			$book->setAddedAt($addedAt);
@@ -1138,6 +1211,12 @@ class LibraryService {
 			}
 		}
 		return $this->mapper->update($book);
+	}
+
+	private function setFormats(Book $book, BookEntry $entry, BookMetadata $meta): void {
+		$formats = $meta->effectiveFormats($entry->epub !== null);
+		$book->setFormatList($formats);
+		$book->setLinkMap(array_intersect_key($meta->links, array_flip($formats)));
 	}
 
 	/**
@@ -1250,7 +1329,12 @@ class LibraryService {
 		$folder = $entry->folder;
 		return [
 			'id' => $folder->getId(),
-			'format' => $entry->isPaper() ? 'paper' : 'ebook',
+			'formats' => $book?->getFormatList() ?? [$entry->isPaper() ? BookMetadata::PAPER : BookMetadata::EBOOK],
+			'links' => array_map(
+				fn (string $format, string $url) => ['format' => $format, 'url' => $url],
+				array_keys($book?->getLinkMap() ?? []),
+				array_values($book?->getLinkMap() ?? []),
+			),
 			'fileId' => $entry->epub?->getId(),
 			'fileName' => $entry->epub?->getName(),
 			'folderName' => $folder->getName(),

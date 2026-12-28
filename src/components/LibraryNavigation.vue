@@ -25,6 +25,12 @@
 						</template>
 						{{ t('Add paper book') }}
 					</NcActionButton>
+					<NcActionButton closeAfterClick @click="$emit('addAudiobook')">
+						<template #icon>
+							<HeadphonesIcon :size="20" />
+						</template>
+						{{ t('Add audiobook') }}
+					</NcActionButton>
 				</NcActions>
 			</div>
 
@@ -88,6 +94,22 @@
 					<NcCounterBubble v-if="authorCount" :count="authorCount" />
 				</template>
 			</NcAppNavigationItem>
+
+			<template v-if="formats.length > 1">
+				<NcAppNavigationCaption :name="t('Formats')" />
+				<NcAppNavigationItem
+					v-for="format in formats"
+					:key="format.value"
+					:name="format.name"
+					:to="{ name: 'format', params: { format: format.value } }">
+					<template #icon>
+						<component :is="format.icon" :size="20" />
+					</template>
+					<template #counter>
+						<NcCounterBubble :count="format.count" />
+					</template>
+				</NcAppNavigationItem>
+			</template>
 
 			<NcAppNavigationCaption :name="t('Shelves')" />
 			<NcAppNavigationItem
@@ -188,10 +210,12 @@ import BookshelfIcon from 'vue-material-design-icons/Bookshelf.vue'
 import ClockOutlineIcon from 'vue-material-design-icons/ClockOutline.vue'
 import CogIcon from 'vue-material-design-icons/Cog.vue'
 import DeleteIcon from 'vue-material-design-icons/Delete.vue'
+import HeadphonesIcon from 'vue-material-design-icons/Headphones.vue'
 import PlusIcon from 'vue-material-design-icons/Plus.vue'
 import TagOutlineIcon from 'vue-material-design-icons/TagOutline.vue'
 import UploadIcon from 'vue-material-design-icons/Upload.vue'
 import SettingsDialog from './SettingsDialog.vue'
+import { FORMATS } from '../formats.js'
 import { authors, createShelf, deleteShelf, dnfBooks, readBooks, readingBooks, renameShelf, state, upNextBooks } from '../store.js'
 
 export default {
@@ -211,6 +235,7 @@ export default {
 		ClockOutlineIcon,
 		CogIcon,
 		DeleteIcon,
+		HeadphonesIcon,
 		NcActionButton,
 		NcAppNavigation,
 		NcAppNavigationCaption,
@@ -224,7 +249,7 @@ export default {
 		UploadIcon,
 	},
 
-	emits: ['upload', 'addPaperBook'],
+	emits: ['upload', 'addPaperBook', 'addAudiobook'],
 
 	setup() {
 		return { state }
@@ -237,6 +262,13 @@ export default {
 	},
 
 	computed: {
+		/** the formats of the books, only interesting with more than one */
+		formats() {
+			return FORMATS
+				.map((format) => ({ ...format, count: state.books.filter((book) => book.formats.includes(format.value)).length }))
+				.filter((format) => format.count > 0)
+		},
+
 		readingCount() {
 			return readingBooks.value.length
 		},

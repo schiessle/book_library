@@ -47,6 +47,10 @@ use OCP\DB\Types;
  * @method void setUpNext(?int $upNext)
  * @method int|null getRating()
  * @method void setRating(?int $rating)
+ * @method string|null getFormats()
+ * @method void setFormats(?string $formats)
+ * @method string|null getLinks()
+ * @method void setLinks(?string $links)
  * @method int getAddedAt()
  * @method void setAddedAt(int $addedAt)
  */
@@ -90,6 +94,10 @@ class Book extends Entity {
 	protected $upNext;
 	/** star rating from RATING_MIN to RATING_MAX, null if not rated */
 	protected $rating;
+	/** comma separated formats (paper, ebook, audio), null if not indexed since they exist */
+	protected $formats;
+	/** JSON object of links by format, see BookMetadata::$links */
+	protected $links;
 
 	public function __construct() {
 		$this->addType('folderId', Types::BIGINT);
@@ -99,6 +107,48 @@ class Book extends Entity {
 		$this->addType('finishedAt', Types::BIGINT);
 		$this->addType('upNext', Types::INTEGER);
 		$this->addType('rating', Types::SMALLINT);
+	}
+
+	/**
+	 * The formats the user has the book in, see BookMetadata::FORMATS
+	 *
+	 * @return list<'paper'|'ebook'|'audio'>
+	 */
+	public function getFormatList(): array {
+		$formats = $this->getFormats();
+		if ($formats === null) {
+			// indexed before formats existed
+			return [$this->getFileId() === null ? 'paper' : 'ebook'];
+		}
+		$list = [];
+		foreach (explode(',', $formats) as $format) {
+			if ($format === 'paper' || $format === 'ebook' || $format === 'audio') {
+				$list[] = $format;
+			}
+		}
+		return $list;
+	}
+
+	/**
+	 * @param list<string> $formats
+	 */
+	public function setFormatList(array $formats): void {
+		$this->setFormats(implode(',', $formats));
+	}
+
+	/**
+	 * @return array<string, string> URL by format
+	 */
+	public function getLinkMap(): array {
+		$links = json_decode($this->getLinks() ?? '{}', true);
+		return is_array($links) ? array_filter($links, 'is_string') : [];
+	}
+
+	/**
+	 * @param array<string, string> $links
+	 */
+	public function setLinkMap(array $links): void {
+		$this->setLinks($links === [] ? null : json_encode($links, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
 	}
 
 	/**

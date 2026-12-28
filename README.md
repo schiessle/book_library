@@ -15,6 +15,7 @@ Book library turns a folder in your Nextcloud into a book shelf: it shows your b
 - **Library overview**: the books you are reading, your "Up next" list, the books you added recently and all your shelves at a glance
 - **Shelves**: sort your books onto shelves like "Classics" or "Science Fiction". Each shelf is a folder in your library
 - **Paper books**: add the books you read on paper, with title, authors, ISBN, publisher, year, language, description and a cover photo. If you get the ebook later, add the EPUB file to the book and keep its status, rating and notes
+- **Formats and links**: a book can be a paper book, an ebook and an audiobook at the same time. Add audiobooks you listen to on Spotify, Audible or elsewhere, and save the link: "Listen on Spotify" opens the book in the service, or its app on your phone
 - **Online search**: find the details and the cover of a book by title, author or ISBN in [Open Library](https://openlibrary.org), the catalog of the [German National Library](https://www.dnb.de) and, with an API key, [Google Books](https://books.google.com). Off until an admin turns it on, see below
 - **Metadata from the book**: title, authors, ISBN, language, publisher, year, description and cover are read from the EPUB file (EPUB 2 and EPUB 3). You can correct them; your changes are saved next to the book and win over the EPUB file
 - **Tags**: tag your books with the regular Nextcloud tags, so they show up in the Files app as well
@@ -57,8 +58,8 @@ books/
     └── alice.epub
 ```
 
-- A **shelf** is a folder directly inside the library folder. A **book** is a folder with an EPUB file or a `metadata.opf` file in it, so you can keep other files, like quotes or a reading guide, next to the book. A book without EPUB file is a paper book.
-- `metadata.opf` is the metadata format of EPUB, the same file Calibre writes next to the books in its library. For ebooks it holds the details you changed. If it exists already, for example from Calibre, the app only changes the fields it shows and keeps everything else. A `cover.jpg`, `cover.png` or `cover.webp` in the book folder replaces the cover of the EPUB file.
+- A **shelf** is a folder directly inside the library folder. A **book** is a folder with an EPUB file or a `metadata.opf` file in it, so you can keep other files, like quotes or a reading guide, next to the book. A book without EPUB file is a paper book, unless you chose other formats for it.
+- `metadata.opf` is the metadata format of EPUB, the same file Calibre writes next to the books in its library. For ebooks it holds the details you changed. It also holds the formats you chose for the book and the link to the audiobook, as `<meta name="book_library:formats" content="paper audio"/>` and `<meta name="book_library:link:audio" content="https://…"/>`. If it exists already, for example from Calibre, the app only changes the fields it shows and keeps everything else. A `cover.jpg`, `cover.png` or `cover.webp` in the book folder replaces the cover of the EPUB file.
 - You can add books in the app, or put EPUB files into the library with the Files app or the desktop client. When the app finds EPUB files which are not in a book folder yet, it shows them and moves them into a folder of their own when you ask it to.
 - Folders and files starting with a dot are ignored.
 - In the Files app, "Show in Books" in the menu of a file or folder of the library opens its book or shelf in the app. A book's "Show in files" goes the other way.

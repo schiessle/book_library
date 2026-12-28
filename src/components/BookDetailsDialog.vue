@@ -4,7 +4,7 @@
 -->
 <template>
 	<NcDialog
-		:name="isNew ? t('Add paper book') : t('Edit details')"
+		:name="dialogName"
 		size="normal"
 		isForm
 		:closeOnClickOutside="false"
@@ -78,8 +78,8 @@
 					ref="titleField"
 					v-model="fields.title"
 					:label="t('Title')"
-					:required="isPaper"
-					:placeholder="isPaper ? '' : t('Title from the EPUB file')" />
+					:required="withoutEpub"
+					:placeholder="withoutEpub ? '' : t('Title from the EPUB file')" />
 
 				<NcSelect
 					v-model="fields.authors"
@@ -123,13 +123,41 @@
 					:taggable="true"
 					:createOption="label => ({ value: label, label })" />
 
+				<fieldset v-if="isNew" class="book-details-form__formats">
+					<legend>{{ t('Formats') }}</legend>
+					<div class="book-details-form__format-buttons">
+						<NcButton
+							v-for="format in formatOptions"
+							:key="format.value"
+							variant="tertiary"
+							:pressed="fields.formats.includes(format.value)"
+							:disabled="isLastFormat(format.value)"
+							:title="isLastFormat(format.value) ? t('A book needs at least one format') : ''"
+							@click="toggleFormat(format.value)">
+							<template #icon>
+								<component :is="format.icon" :size="20" />
+							</template>
+							{{ format.label }}
+						</NcButton>
+					</div>
+					<NcTextField
+						v-for="format in linkableFormats"
+						:key="format.value"
+						v-model="fields.links[format.value]"
+						type="url"
+						:label="t('Link to the audiobook')"
+						placeholder="https://"
+						:error="linkInvalid(format.value)"
+						:helperText="linkInvalid(format.value) ? t('Please enter a link starting with https://') : t('Optional, e.g. to Spotify or Audible')" />
+				</fieldset>
+
 				<NcTextArea
 					v-model="fields.description"
 					:label="t('Description')"
 					resize="vertical"
 					rows="4" />
 
-				<p v-if="!isNew && !isPaper" class="book-details-form__hint">
+				<p v-if="!isNew && !withoutEpub" class="book-details-form__hint">
 					{{ t('Your changes are saved in the file metadata.opf in the book folder and take precedence over the EPUB file. Empty fields show the details from the EPUB file.') }}
 				</p>
 			</div>
@@ -161,6 +189,7 @@ import BookOutlineIcon from 'vue-material-design-icons/BookOutline.vue'
 import ImageEditOutlineIcon from 'vue-material-design-icons/ImageEditOutline.vue'
 import MagnifyIcon from 'vue-material-design-icons/Magnify.vue'
 import BookCover from './BookCover.vue'
+import { FORMAT_AUDIO, FORMAT_PAPER, FORMATS, isWebLink } from '../formats.js'
 import { normalizeIsbn } from '../isbn.js'
 import { t } from '../l10n.js'
 import { languageName, languageOptions } from '../languages.js'
@@ -187,10 +216,16 @@ export default {
 	},
 
 	props: {
-		/** the book to edit, null to add a paper book */
+		/** the book to edit, null to add a book without EPUB file */
 		book: {
 			type: Object,
 			default: null,
+		},
+
+		/** formats of a new book */
+		formats: {
+			type: Array,
+			default: () => [FORMAT_PAPER],
 		},
 
 		/** shelf of a new book */
@@ -215,7 +250,11 @@ export default {
 				language: language === null ? null : { value: language, label: languageName(language) },
 				description: book?.description ?? '',
 				shelf: this.shelf ? { value: this.shelf, label: this.shelf } : { value: NO_SHELF, label: t('Not on a shelf') },
+				formats: [...this.formats],
+				links: { audio: '' },
 			},
+
+			formatOptions: FORMATS,
 
 			coverFile: null,
 			coverPreview: null,
@@ -242,8 +281,26 @@ export default {
 			return state.lookup.sources.join(', ')
 		},
 
-		isPaper() {
-			return this.isNew || this.book.format === 'paper'
+		withoutEpub() {
+			return this.isNew || !this.book.fileId
+		},
+
+		dialogName() {
+			if (!this.isNew) {
+				return t('Edit details')
+			}
+			return this.formats.includes(FORMAT_AUDIO) ? t('Add audiobook') : t('Add paper book')
+		},
+
+		linkableFormats() {
+			return FORMATS.filter((format) => format.linkable && this.fields.formats.includes(format.value))
+		},
+
+		/** the links of a new book, of the chosen formats only */
+		newLinks() {
+			return Object.fromEntries(this.linkableFormats
+				.map((format) => [format.value, this.fields.links[format.value].trim()])
+				.filter(([, url]) => url !== ''))
 		},
 
 		hasCover() {
@@ -312,9 +369,10 @@ export default {
 		},
 
 		canSave() {
-			const hasTitle = !this.isPaper || this.fields.title.trim() !== ''
+			const hasTitle = !this.withoutEpub || this.fields.title.trim() !== ''
 			const changed = this.isNew || Object.keys(this.changes).length > 0 || this.coverFile !== null
-			return hasTitle && changed && !this.isbnInvalid && !this.saving
+			const linksValid = !this.isNew || this.linkableFormats.every((format) => !this.linkInvalid(format.value))
+			return hasTitle && changed && linksValid && !this.isbnInvalid && !this.saving
 		},
 	},
 
@@ -330,6 +388,25 @@ export default {
 
 	methods: {
 		lookupCoverUrl,
+
+		isLastFormat(value) {
+			return this.fields.formats.length === 1 && this.fields.formats[0] === value
+		},
+
+		toggleFormat(value) {
+			if (this.isLastFormat(value)) {
+				return
+			}
+			const formats = this.fields.formats
+			this.fields.formats = formats.includes(value)
+				? formats.filter((format) => format !== value)
+				: FORMATS.map((format) => format.value).filter((format) => format === value || formats.includes(format))
+		},
+
+		linkInvalid(format) {
+			const url = this.fields.links[format].trim()
+			return url !== '' && !isWebLink(url)
+		},
 
 		sourceName(source) {
 			return SOURCE_NAMES[source] ?? source
@@ -423,7 +500,12 @@ export default {
 			this.saving = true
 			try {
 				if (this.isNew) {
-					const book = await createPaperBook({ ...this.changes, shelf: this.fields.shelf?.value || null }, this.coverFile)
+					const book = await createPaperBook({
+						...this.changes,
+						shelf: this.fields.shelf?.value || null,
+						formats: this.fields.formats,
+						links: this.newLinks,
+					}, this.coverFile)
 					this.$emit('created', book)
 				} else {
 					if (Object.keys(this.changes).length > 0) {
@@ -564,6 +646,23 @@ export default {
 
 	&__hint {
 		color: var(--color-text-maxcontrast);
+	}
+
+	&__formats {
+		display: flex;
+		flex-direction: column;
+		gap: calc(2 * var(--default-grid-baseline));
+
+		legend {
+			margin-bottom: var(--default-grid-baseline);
+			font-weight: bold;
+		}
+	}
+
+	&__format-buttons {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--default-grid-baseline);
 	}
 
 	@media (width <= 600px) {

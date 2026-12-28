@@ -22,6 +22,7 @@ export default createRouter({
 		{ path: '/dnf', name: 'dnf', component: BookListView },
 		{ path: '/shelf/:shelf', name: 'shelf', component: BookListView, props: true },
 		{ path: '/tag/:tagId', name: 'tag', component: BookListView, props: true },
+		{ path: '/format/:format', name: 'format', component: BookListView, props: true },
 		{ path: '/authors', name: 'authors', component: AuthorsView },
 		{ path: '/author/:author', name: 'author', component: BookListView, props: true },
 		{ path: '/:pathMatch(.*)*', redirect: '/' },

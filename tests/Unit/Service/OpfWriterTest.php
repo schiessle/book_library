@@ -54,6 +54,59 @@ class OpfWriterTest extends TestCase {
 		$this->assertMatchesRegularExpression('/<dc:identifier id="uuid_id">urn:uuid:[0-9a-f-]{36}<\/dc:identifier>/', $xml);
 	}
 
+	public function testFormatsAndLinksCanBeReadBack(): void {
+		$meta = $this->metadata();
+		$meta->formats = ['paper', 'audio'];
+		$meta->links = ['audio' => 'https://www.audible.de/pd/B0123?ref=a&x=1'];
+
+		$xml = $this->writer->write(null, $meta);
+		$read = $this->parser->parseOpf($xml);
+
+		$this->assertStringContainsString('<meta name="book_library:formats" content="paper audio"/>', $xml);
+		$this->assertSame(['paper', 'audio'], $read?->formats);
+		$this->assertSame(['audio' => 'https://www.audible.de/pd/B0123?ref=a&x=1'], $read?->links);
+
+		// written again without them, they are removed
+		$meta->formats = null;
+		$meta->links = [];
+		$rewritten = $this->writer->write($xml, $meta);
+		$this->assertStringNotContainsString('book_library:', $rewritten);
+		$this->assertNull($this->parser->parseOpf($rewritten)?->formats);
+	}
+
+	public function testABookAlwaysHasAFormat(): void {
+		$meta = new BookMetadata();
+		$this->assertSame(['paper'], $meta->effectiveFormats(false));
+		$this->assertSame(['ebook'], $meta->effectiveFormats(true));
+
+		// e.g. a metadata.opf edited by hand
+		$meta->formats = [];
+		$read = $this->parser->parseOpf($this->writer->write(null, $meta));
+		$this->assertSame(['paper'], $read?->effectiveFormats(false));
+		$this->assertSame(['ebook'], $read?->effectiveFormats(true));
+	}
+
+	public function testUnknownFormatsAndOtherLinksAreIgnored(): void {
+		$xml = <<<'XML'
+			<?xml version="1.0" encoding="utf-8"?>
+			<package xmlns="http://www.idpf.org/2007/opf" version="2.0">
+			  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+			    <dc:title>Dune</dc:title>
+			    <meta name="book_library:formats" content="Audio, vinyl ebook"/>
+			    <meta name="book_library:link:audio" content="javascript:alert(1)"/>
+			    <meta name="book_library:link:paper" content="https://example.org/"/>
+			    <meta name="book_library:link:ebook" content="https://www.kobo.com/ebook/dune"/>
+			    <meta name="book_library:link:audio" content="https://www.audible.de/pd/B0123"/>
+			  </metadata>
+			</package>
+			XML;
+
+		$read = $this->parser->parseOpf($xml);
+
+		$this->assertSame(['ebook', 'audio'], $read?->formats);
+		$this->assertSame(['audio' => 'https://www.audible.de/pd/B0123'], $read?->links);
+	}
+
 	public function testUnknownValuesAreLeftOut(): void {
 		$meta = new BookMetadata();
 		$meta->title = 'Only a title';

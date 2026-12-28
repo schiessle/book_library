@@ -16,6 +16,16 @@ namespace OCA\BookLibrary\Service;
 class BookMetadata {
 	/** the fields which can be edited and are written to metadata.opf */
 	public const EDITABLE = ['title', 'authors', 'isbn', 'language', 'publisher', 'published', 'description'];
+	public const PAPER = 'paper';
+	public const EBOOK = 'ebook';
+	public const AUDIO = 'audio';
+	/** the formats a book can be owned in, in the order they are shown */
+	public const FORMATS = [self::PAPER, self::EBOOK, self::AUDIO];
+	/**
+	 * The formats which can have a link: audiobooks, which are mostly
+	 * streamed. Ebooks are added as EPUB file instead.
+	 */
+	public const LINK_FORMATS = [self::AUDIO];
 
 	public ?string $title = null;
 	/** @var list<array{name: string, sortName: ?string}> */
@@ -30,6 +40,20 @@ class BookMetadata {
 	public array $subjects = [];
 	/** raw image data */
 	public ?string $cover = null;
+	/**
+	 * The formats the user has the book in, besides the EPUB file in the
+	 * book folder, which always makes it an ebook. Null if they were never
+	 * chosen: then a book without EPUB file is a paper book. A book has at
+	 * least one format, an empty list without EPUB file is a paper book too.
+	 * @var list<string>|null
+	 */
+	public ?array $formats = null;
+	/**
+	 * Where the book can be listened to, e.g. a streaming service: a URL by
+	 * format, see LINK_FORMATS
+	 * @var array<string, string>
+	 */
+	public array $links = [];
 
 	/**
 	 * The known values of $overrides replace the ones of $base
@@ -51,8 +75,28 @@ class BookMetadata {
 			if ($meta->subjects !== []) {
 				$merged->subjects = $meta->subjects;
 			}
+			if ($meta->formats !== null) {
+				$merged->formats = $meta->formats;
+			}
+			if ($meta->links !== []) {
+				$merged->links = $meta->links;
+			}
 		}
 		return $merged;
+	}
+
+	/**
+	 * The formats of a book with or without EPUB file, in the order of FORMATS
+	 *
+	 * @return list<string>
+	 */
+	public function effectiveFormats(bool $hasEpub): array {
+		$formats = $this->formats ?? [];
+		if ($hasEpub) {
+			$formats[] = self::EBOOK;
+		}
+		$formats = array_values(array_intersect(self::FORMATS, $formats));
+		return $formats === [] ? [self::PAPER] : $formats;
 	}
 
 	public function isEmpty(): bool {

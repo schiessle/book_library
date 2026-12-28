@@ -4,7 +4,7 @@
 -->
 <template>
 	<NcContent appName="book_library">
-		<LibraryNavigation @upload="openUploadPicker" @addPaperBook="openAddPaperBook" />
+		<LibraryNavigation @upload="openUploadPicker" @addPaperBook="openAddPaperBook" @addAudiobook="openAddAudiobook" />
 
 		<NcAppContent :pageHeading="t('Books')">
 			<div
@@ -50,10 +50,11 @@
 			@close="closeSidebar" />
 
 		<BookDetailsDialog
-			v-if="addingPaperBook"
+			v-if="addingFormats"
 			:shelf="uploadShelf"
+			:formats="addingFormats"
 			@created="openBook"
-			@close="addingPaperBook = false" />
+			@close="addingFormats = null" />
 
 		<RateBookDialog
 			v-if="ratingBook"
@@ -83,6 +84,7 @@ import BookDetailsDialog from './components/BookDetailsDialog.vue'
 import BookSidebar from './components/BookSidebar.vue'
 import LibraryNavigation from './components/LibraryNavigation.vue'
 import RateBookDialog from './components/RateBookDialog.vue'
+import { FORMAT_AUDIO, FORMAT_PAPER } from './formats.js'
 import { booksById, loadLibrary, organizeLibrary, state, uploadBooks } from './store.js'
 
 const MAX_LOOSE_FILES_SHOWN = 5
@@ -115,7 +117,8 @@ export default {
 		return {
 			dragging: false,
 			organizing: false,
-			addingPaperBook: false,
+			/** the formats of a book without EPUB file being added */
+			addingFormats: null,
 		}
 	},
 
@@ -162,7 +165,11 @@ export default {
 		},
 
 		openAddPaperBook() {
-			this.addingPaperBook = true
+			this.addingFormats = [FORMAT_PAPER]
+		},
+
+		openAddAudiobook() {
+			this.addingFormats = [FORMAT_AUDIO]
 		},
 
 		openBook(book) {

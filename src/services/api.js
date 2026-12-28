@@ -73,6 +73,8 @@ export async function setCover(id, file) {
 	return data(await axios.post(url(`/books/${id}/cover`), form, config))
 }
 
+export const getBook = async (id) => data(await axios.get(url(`/books/${id}`), config))
+
 export const updateBook = async (id, changes) => data(await axios.put(url(`/books/${id}`), changes, config))
 export const reorderUpNext = async (ids) => axios.put(url('/upnext'), { ids }, config)
 export const deleteBook = async (id) => axios.delete(url(`/books/${id}`), config)
