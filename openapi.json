@@ -260,6 +260,21 @@
                     }
                 }
             },
+            "Duplicate": {
+                "type": "object",
+                "required": [
+                    "message",
+                    "book"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    },
+                    "book": {
+                        "$ref": "#/components/schemas/Book"
+                    }
+                }
+            },
             "Ereader": {
                 "type": "object",
                 "required": [
@@ -1358,7 +1373,7 @@
             "post": {
                 "operationId": "api-upload",
                 "summary": "Upload a new book",
-                "description": "The EPUB file is sent as multipart form field \"book\".",
+                "description": "The EPUB file is sent as multipart form field \"book\". Unless allowDuplicate is set, a book which is in the library already, with the same ISBN or the same title and author, is not added: the answer is the book in the library, to add the file to it or add it anyway.",
                 "tags": [
                     "api"
                 ],
@@ -1382,6 +1397,11 @@
                                         "nullable": true,
                                         "default": null,
                                         "description": "Shelf to put the book on, none if empty"
+                                    },
+                                    "allowDuplicate": {
+                                        "type": "boolean",
+                                        "default": false,
+                                        "description": "Add the book even if it is in the library already"
                                     }
                                 }
                             }
@@ -1423,6 +1443,36 @@
                                                 },
                                                 "data": {
                                                     "$ref": "#/components/schemas/Book"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "The book is in the library already, nothing was added",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "ocs"
+                                    ],
+                                    "properties": {
+                                        "ocs": {
+                                            "type": "object",
+                                            "required": [
+                                                "meta",
+                                                "data"
+                                            ],
+                                            "properties": {
+                                                "meta": {
+                                                    "$ref": "#/components/schemas/OCSMeta"
+                                                },
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Duplicate"
                                                 }
                                             }
                                         }

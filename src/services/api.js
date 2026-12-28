@@ -31,12 +31,16 @@ export const organizeLibrary = async () => data(await axios.post(url('/library/o
  * @param {File} file the epub file
  * @param {string|null} shelf shelf to put the book on, null for none
  * @param {(event: import("axios").AxiosProgressEvent) => void} onProgress called with the upload progress
+ * @param {boolean} allowDuplicate add it even if the book is in the library already
  */
-export async function uploadBook(file, shelf, onProgress) {
+export async function uploadBook(file, shelf, onProgress, allowDuplicate = false) {
 	const form = new FormData()
 	form.append('book', file)
 	if (shelf) {
 		form.append('shelf', shelf)
+	}
+	if (allowDuplicate) {
+		form.append('allowDuplicate', '1')
 	}
 	return data(await axios.post(url('/books'), form, { ...config, onUploadProgress: onProgress }))
 }

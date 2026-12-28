@@ -12,6 +12,11 @@ All notable changes to this app are documented in this file.
 - The cover shows the formats of a book, unless it is only an ebook. With books in more than one format, the navigation lists the formats to show the books of one format
 - Formats and links are saved in the `metadata.opf` of the book, like its other details
 
+### Duplicates
+
+- Adding a book which is in the library already, with the same ISBN or the same title and author, shows a warning in the dialog: "Add to this book" adds the chosen formats and the link to the book in the library, adding it anyway is still possible
+- Uploading an EPUB file of a book which is in the library already asks what to do: add the file to the book if it has none yet, e.g. to a paper book, add it as another book, or skip it
+
 ### Reading history
 
 - The app now keeps a history of your reading: when you add, start, finish, rate and delete books, write notes and add highlights. It is kept when a book is deleted or read again, for a review of your reading year later. The books already in your library are added to it with their finish dates and ratings

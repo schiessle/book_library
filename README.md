@@ -15,6 +15,7 @@ Book library turns a folder in your Nextcloud into a book shelf: it shows your b
 - **Library overview**: the books you are reading, your "Up next" list, the books you added recently and all your shelves at a glance
 - **Shelves**: sort your books onto shelves like "Classics" or "Science Fiction". Each shelf is a folder in your library
 - **Paper books**: add the books you read on paper, with title, authors, ISBN, publisher, year, language, description and a cover photo. If you get the ebook later, add the EPUB file to the book and keep its status, rating and notes
+- **No duplicates**: when you add a book you already have, e.g. the EPUB file of a paper book, the app notices it and offers to add the file or format to the book in your library
 - **Formats and links**: a book can be a paper book, an ebook and an audiobook at the same time. Add audiobooks you listen to on Spotify, Audible or elsewhere, and save the link: "Listen on Spotify" opens the book in the service, or its app on your phone
 - **Online search**: find the details and the cover of a book by title, author or ISBN in [Open Library](https://openlibrary.org), the catalog of the [German National Library](https://www.dnb.de) and, with an API key, [Google Books](https://books.google.com). Off until an admin turns it on, see below
 - **Metadata from the book**: title, authors, ISBN, language, publisher, year, description and cover are read from the EPUB file (EPUB 2 and EPUB 3). You can correct them; your changes are saved next to the book and win over the EPUB file

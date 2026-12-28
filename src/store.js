@@ -27,6 +27,8 @@ export const state = reactive({
 	uploads: [],
 	/** id of the book the "Rate the book" dialog is shown for */
 	ratingBookId: null,
+	/** an uploaded EPUB file whose book is in the library already: name, book and resolve(choice) */
+	duplicateUpload: null,
 	/** whether the online search is on, and the names of the catalogs it searches */
 	lookup: loadState('book_library', 'lookup', { enabled: false, sources: [] }),
 	/** the services to import highlights from, e.g. the PocketBook cloud */
@@ -194,10 +196,28 @@ export async function uploadBooks(files, shelf = null) {
 	state.uploads.push(...uploads)
 	let added = 0
 	for (const upload of uploads) {
+		const onProgress = (event) => {
+			upload.progress = event.total ? Math.round(event.loaded / event.total * 100) : 0
+		}
 		try {
-			const book = await api.uploadBook(upload.file, shelf, (event) => {
-				upload.progress = event.total ? Math.round(event.loaded / event.total * 100) : 0
-			})
+			let book
+			try {
+				book = await api.uploadBook(upload.file, shelf, onProgress)
+			} catch (error) {
+				const existing = error?.response?.status === 409 ? error.response.data?.ocs?.data?.book : null
+				if (!existing) {
+					throw error
+				}
+				const choice = await askAboutDuplicate(upload.name, existing)
+				upload.progress = 0
+				if (choice === 'add' && !existing.fileId) {
+					book = await api.addEpub(existing.id, upload.file, onProgress)
+				} else if (choice === 'new') {
+					book = await api.uploadBook(upload.file, shelf, onProgress, true)
+				} else {
+					continue
+				}
+			}
 			replaceBook(book)
 			added++
 		} catch (error) {
@@ -211,6 +231,31 @@ export async function uploadBooks(files, shelf = null) {
 		// the shelves might have changed
 		await loadLibrary()
 	}
+}
+
+/**
+ * Ask what to do with an uploaded file whose book is in the library already
+ *
+ * @param {string} name the file name
+ * @param {object} book the book in the library
+ * @return {Promise<'add'|'new'|'skip'>}
+ */
+function askAboutDuplicate(name, book) {
+	return new Promise((resolve) => {
+		let answered = false
+		state.duplicateUpload = {
+			name,
+			book,
+			// closing the dialog after a choice would answer again
+			resolve: (choice) => {
+				if (!answered) {
+					answered = true
+					state.duplicateUpload = null
+					resolve(choice)
+				}
+			},
+		}
+	})
 }
 
 /**

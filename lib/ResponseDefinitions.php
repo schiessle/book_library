@@ -151,6 +151,11 @@ namespace OCA\BookLibrary;
  *     book: ?BookLibraryBook,
  * }
  *
+ * @psalm-type BookLibraryDuplicate = array{
+ *     message: string,
+ *     book: BookLibraryBook,
+ * }
+ *
  * @psalm-type BookLibraryError = array{
  *     message: string,
  * }

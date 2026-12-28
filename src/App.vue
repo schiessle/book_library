@@ -56,6 +56,13 @@
 			@created="openBook"
 			@close="addingFormats = null" />
 
+		<DuplicateUploadDialog
+			v-if="duplicateUpload"
+			:key="duplicateUpload.name"
+			:book="duplicateUpload.book"
+			:name="duplicateUpload.name"
+			@choose="duplicateUpload.resolve" />
+
 		<RateBookDialog
 			v-if="ratingBook"
 			:key="ratingBook.id"
@@ -82,6 +89,7 @@ import FolderMoveOutlineIcon from 'vue-material-design-icons/FolderMoveOutline.v
 import TrayArrowDownIcon from 'vue-material-design-icons/TrayArrowDown.vue'
 import BookDetailsDialog from './components/BookDetailsDialog.vue'
 import BookSidebar from './components/BookSidebar.vue'
+import DuplicateUploadDialog from './components/DuplicateUploadDialog.vue'
 import LibraryNavigation from './components/LibraryNavigation.vue'
 import RateBookDialog from './components/RateBookDialog.vue'
 import { FORMAT_AUDIO, FORMAT_PAPER } from './formats.js'
@@ -95,6 +103,7 @@ export default {
 	components: {
 		BookDetailsDialog,
 		BookSidebar,
+		DuplicateUploadDialog,
 		LibraryNavigation,
 		FolderMoveOutlineIcon,
 		NcAppContent,
@@ -129,6 +138,10 @@ export default {
 
 		shownLooseFiles() {
 			return this.looseFiles.slice(0, MAX_LOOSE_FILES_SHOWN)
+		},
+
+		duplicateUpload() {
+			return state.duplicateUpload
 		},
 
 		ratingBook() {

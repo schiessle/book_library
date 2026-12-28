@@ -53,6 +53,13 @@
 			</ul>
 		</section>
 
+		<NcNoteCard v-if="duplicate" type="warning" class="book-details-duplicate">
+			<p>{{ t('"{title}" is already in your library.', { title: duplicate.title }) }}</p>
+			<NcButton class="book-details-duplicate__action" @click="useDuplicate">
+				{{ addsToDuplicate ? t('Add to this book') : t('Show book') }}
+			</NcButton>
+		</NcNoteCard>
+
 		<div class="book-details-form">
 			<div class="book-details-form__cover">
 				<div class="book-details-form__cover-image">
@@ -171,7 +178,7 @@
 				<template v-if="saving" #icon>
 					<NcLoadingIcon :size="20" />
 				</template>
-				{{ isNew ? t('Add book') : t('Save') }}
+				{{ isNew ? (duplicate ? t('Add anyway') : t('Add book')) : t('Save') }}
 			</NcButton>
 		</template>
 	</NcDialog>
@@ -182,6 +189,7 @@ import { showError } from '@nextcloud/dialogs'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextArea from '@nextcloud/vue/components/NcTextArea'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
@@ -189,12 +197,13 @@ import BookOutlineIcon from 'vue-material-design-icons/BookOutline.vue'
 import ImageEditOutlineIcon from 'vue-material-design-icons/ImageEditOutline.vue'
 import MagnifyIcon from 'vue-material-design-icons/Magnify.vue'
 import BookCover from './BookCover.vue'
+import { findDuplicate } from '../duplicates.js'
 import { FORMAT_AUDIO, FORMAT_PAPER, FORMATS, isWebLink } from '../formats.js'
 import { normalizeIsbn } from '../isbn.js'
 import { t } from '../l10n.js'
 import { languageName, languageOptions } from '../languages.js'
 import { errorMessage, fetchLookupCover, lookupCoverUrl, searchOnline } from '../services/api.js'
-import { authors, createPaperBook, setCover, state, updateBook } from '../store.js'
+import { authors, createPaperBook, setCover, state, updateBook, updateFormats } from '../store.js'
 
 const NO_SHELF = ''
 const SOURCE_NAMES = { openlibrary: 'Open Library', dnb: 'Deutsche Nationalbibliothek', googlebooks: 'Google Books' }
@@ -210,6 +219,7 @@ export default {
 		NcButton,
 		NcDialog,
 		NcLoadingIcon,
+		NcNoteCard,
 		NcSelect,
 		NcTextArea,
 		NcTextField,
@@ -279,6 +289,26 @@ export default {
 
 		lookupSources() {
 			return state.lookup.sources.join(', ')
+		},
+
+		/** the book in the library the new book is, if it is there already */
+		duplicate() {
+			if (!this.isNew) {
+				return null
+			}
+			const fields = this.fields
+			return findDuplicate({
+				title: fields.title,
+				authors: fields.authors,
+				isbn: normalizeIsbn(fields.isbn.trim()),
+			}, state.books)
+		},
+
+		/** whether the new book adds formats or a link to the one in the library */
+		addsToDuplicate() {
+			const duplicate = this.duplicate
+			return Boolean(duplicate) && (this.fields.formats.some((format) => !duplicate.formats.includes(format))
+				|| Object.keys(this.newLinks).length > 0)
 		},
 
 		withoutEpub() {
@@ -388,6 +418,22 @@ export default {
 
 	methods: {
 		lookupCoverUrl,
+
+		/**
+		 * Open the book which is in the library already, with the chosen
+		 * formats and link added to it
+		 */
+		useDuplicate() {
+			const duplicate = this.duplicate
+			if (this.addsToDuplicate) {
+				updateFormats(duplicate, {
+					formats: [...new Set([...duplicate.formats, ...this.fields.formats])],
+					links: this.newLinks,
+				})
+			}
+			this.$emit('created', duplicate)
+			this.$emit('close')
+		},
 
 		isLastFormat(value) {
 			return this.fields.formats.length === 1 && this.fields.formats[0] === value
@@ -527,6 +573,16 @@ export default {
 </script>
 
 <style scoped lang="scss">
+.book-details-duplicate {
+	p {
+		margin: 0;
+	}
+
+	&__action {
+		margin-top: calc(2 * var(--default-grid-baseline));
+	}
+}
+
 .book-search {
 	display: flex;
 	flex-direction: column;
