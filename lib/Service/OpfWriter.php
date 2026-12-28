@@ -16,13 +16,16 @@ use DOMXPath;
 /**
  * Writes the metadata of a book to a metadata.opf file (OPF 2.0, as written
  * by Calibre). If the file exists, only the fields the app manages are
- * replaced, everything else in it is kept.
+ * replaced, everything else in it is kept. The formats and links of the
+ * book are stored as <meta name="book_library:..."> elements.
  */
 class OpfWriter {
 	private const OPF_NS = 'http://www.idpf.org/2007/opf';
 	private const DC_NS = 'http://purl.org/dc/elements/1.1/';
 	/** Dublin Core elements written from the metadata, see BookMetadata::EDITABLE */
 	private const MANAGED = ['title', 'creator', 'language', 'publisher', 'date', 'description'];
+	/** prefix of the <meta name="..."> elements of the app: formats and links */
+	public const META_PREFIX = 'book_library:';
 
 	/**
 	 * @param string|null $existing content of the existing file, if any
@@ -67,12 +70,40 @@ class OpfWriter {
 			}
 		}
 
+		if ($meta->formats !== null) {
+			$this->addMeta($dom, $metadata, 'formats', implode(' ', $meta->formats));
+		}
+		foreach (BookMetadata::LINK_FORMATS as $format) {
+			if (isset($meta->links[$format])) {
+				$this->addMeta($dom, $metadata, 'link:' . $format, $meta->links[$format]);
+			}
+		}
+
 		$dom->formatOutput = true;
 		$xml = $dom->saveXML();
 		if ($xml === false) {
 			throw new \RuntimeException('Could not write metadata.opf');
 		}
 		return $xml;
+	}
+
+	/**
+	 * An OPF 2 <meta name="..." content="...">, as Calibre writes its own
+	 */
+	private function addMeta(DOMDocument $dom, DOMElement $metadata, string $name, string $content): void {
+		$element = $dom->createElementNS(self::OPF_NS, $this->opfPrefix($metadata) . 'meta');
+		$element->setAttribute('name', self::META_PREFIX . $name);
+		$element->setAttribute('content', $content);
+		$metadata->appendChild($element);
+	}
+
+	/**
+	 * The prefix of the OPF namespace in <metadata>: Calibre writes the
+	 * default namespace, others an "opf:" prefix
+	 */
+	private function opfPrefix(DOMElement $metadata): string {
+		$prefix = $metadata->prefix;
+		return $prefix === '' ? '' : $prefix . ':';
 	}
 
 	private function load(string $xml): ?DOMDocument {
@@ -143,6 +174,12 @@ class OpfWriter {
 				}
 			}
 			$metadata->removeChild($node);
+		}
+		foreach (iterator_to_array($metadata->childNodes) as $node) {
+			if ($node instanceof DOMElement && $node->localName === 'meta'
+				&& str_starts_with($node->getAttribute('name'), self::META_PREFIX)) {
+				$metadata->removeChild($node);
+			}
 		}
 		foreach ($removedIds as $id) {
 			$refines = $xpath->query("//*[local-name()='meta'][@refines='#" . str_replace("'", '', $id) . "']");

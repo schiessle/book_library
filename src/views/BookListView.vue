@@ -109,6 +109,7 @@ import UploadIcon from 'vue-material-design-icons/Upload.vue'
 import BookGrid from '../components/BookGrid.vue'
 import UploadProgress from '../components/UploadProgress.vue'
 import { authorKey, authorSortName } from '../authors.js'
+import { FORMATS } from '../formats.js'
 import { t } from '../l10n.js'
 import { STATUS_DNF, STATUS_READ, STATUS_READING, STATUSES, visibleRating } from '../status.js'
 import { authorsByKey, state } from '../store.js'
@@ -210,6 +211,11 @@ export default {
 			type: String,
 			default: null,
 		},
+
+		format: {
+			type: String,
+			default: null,
+		},
 	},
 
 	setup() {
@@ -232,6 +238,10 @@ export default {
 
 		tag() {
 			return state.tags.find((tag) => tag.id === this.tagId) ?? null
+		},
+
+		formatEntry() {
+			return FORMATS.find((format) => format.value === this.format) ?? null
 		},
 
 		sortOptions() {
@@ -279,6 +289,8 @@ export default {
 					return this.shelf
 				case 'tag':
 					return this.tag?.name ?? t('Tag')
+				case 'format':
+					return this.formatEntry?.name ?? this.format
 				case 'author':
 					return this.authorEntry?.name ?? this.author
 				default:
@@ -315,6 +327,9 @@ export default {
 					break
 				case 'tag':
 					books = books.filter((book) => book.tags.some((tag) => tag.id === this.tagId))
+					break
+				case 'format':
+					books = books.filter((book) => book.formats.includes(this.format))
 					break
 				case 'author':
 					books = this.authorEntry?.books ?? []

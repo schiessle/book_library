@@ -134,10 +134,11 @@ class ApiController extends OCSController {
 	}
 
 	/**
-	 * Add a paper book
+	 * Add a book without EPUB file
 	 *
-	 * Creates a book folder with a metadata.opf file. The other fields are
-	 * the same as for changing a book.
+	 * Creates a book folder with a metadata.opf file, e.g. for a paper book
+	 * or an audiobook. The other fields are the same as for changing a
+	 * book; without formats it is a paper book.
 	 *
 	 * @param string $title Title of the book
 	 * @param ?string $shelf Shelf to put the book on, none if empty
@@ -153,17 +154,17 @@ class ApiController extends OCSController {
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/books/paper')]
 	public function createPaperBook(string $title = '', ?string $shelf = null): DataResponse {
-		$data = array_intersect_key($this->request->getParams(), array_flip(BookMetadata::EDITABLE));
+		$data = array_intersect_key($this->request->getParams(), array_flip([...BookMetadata::EDITABLE, 'formats', 'links']));
 		$data['title'] = $title;
 		$data['shelf'] = $shelf;
 		return $this->handle(fn (IUser $user) => $this->library->createPaperBook($user, $data), Http::STATUS_CREATED);
 	}
 
 	/**
-	 * Add the EPUB file to a paper book
+	 * Add the EPUB file to a book without one
 	 *
 	 * The EPUB file is sent as multipart form field "book". Afterwards the
-	 * book is an ebook, the metadata entered for the paper book is kept.
+	 * book is an ebook as well, the metadata entered before is kept.
 	 *
 	 * @param int $id Id of the book, the file id of its folder
 	 * @return DataResponse<Http::STATUS_OK, BookLibraryBook, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
@@ -256,7 +257,10 @@ class ApiController extends OCSController {
 	 * created), status (unread, reading, read or dnf), finishedAt (unix
 	 * timestamp, null for a book read earlier without date, read books
 	 * only; a book marked as read is finished now), upNext (bool) and
-	 * rating (1 to 5, empty for none, read books only).
+	 * rating (1 to 5, empty for none, read books only). formats (list of
+	 * paper, ebook and audio; a book with EPUB file is always an ebook) and
+	 * links (object with a URL for audio, empty to remove it; a link adds
+	 * its format) are written to the metadata.opf as well.
 	 *
 	 * @param int $id Id of the book, the file id of its folder
 	 * @return DataResponse<Http::STATUS_OK, BookLibraryBook, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
@@ -272,7 +276,7 @@ class ApiController extends OCSController {
 	#[ApiRoute(verb: 'PUT', url: '/api/v1/books/{id}', requirements: ['id' => '\d+'])]
 	public function updateBook(int $id): DataResponse {
 		$params = $this->request->getParams();
-		$data = array_intersect_key($params, array_flip([...BookMetadata::EDITABLE, 'shelf', 'tags', 'status', 'finishedAt', 'upNext', 'rating']));
+		$data = array_intersect_key($params, array_flip([...BookMetadata::EDITABLE, 'shelf', 'tags', 'status', 'finishedAt', 'upNext', 'rating', 'formats', 'links']));
 		return $this->handle(fn (IUser $user) => $this->library->updateBook($user, $id, $data));
 	}
 

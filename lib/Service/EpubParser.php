@@ -90,7 +90,37 @@ class EpubParser {
 		}
 		$meta->description = $description !== '' ? $description : null;
 		$meta->subjects = $this->allValues($xpath, 'subject');
+		$this->readFormats($xpath, $meta);
 		return $meta;
+	}
+
+	/**
+	 * The formats and links the app writes to metadata.opf, see OpfWriter
+	 */
+	private function readFormats(DOMXPath $xpath, BookMetadata $meta): void {
+		foreach ($xpath->query("//*[local-name()='metadata']/*[local-name()='meta'][starts-with(@name, '" . OpfWriter::META_PREFIX . "')]") ?: [] as $node) {
+			if (!$node instanceof DOMElement) {
+				continue;
+			}
+			$name = substr($node->getAttribute('name'), strlen(OpfWriter::META_PREFIX));
+			$content = trim($node->getAttribute('content'));
+			if ($name === 'formats') {
+				$formats = preg_split('/[\s,]+/', strtolower($content), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+				$meta->formats = array_values(array_intersect(BookMetadata::FORMATS, $formats));
+			} elseif (str_starts_with($name, 'link:')) {
+				$format = substr($name, strlen('link:'));
+				if (in_array($format, BookMetadata::LINK_FORMATS, true) && self::isWebLink($content)) {
+					$meta->links[$format] ??= $content;
+				}
+			}
+		}
+	}
+
+	/**
+	 * Only http and https links, as they are opened from the app
+	 */
+	public static function isWebLink(string $url): bool {
+		return preg_match('#^https?://[^\s/?\#]+#i', $url) === 1 && filter_var($url, FILTER_VALIDATE_URL) !== false;
 	}
 
 	/**

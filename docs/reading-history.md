@@ -43,7 +43,7 @@ Books marked as read before this existed, or by users who skipped the question, 
 | `highlights_synced` | new highlights were imported from a highlight service | `provider`, `count` |
 | `sent` | the EPUB was sent to an e-reader | – |
 
-The snapshot is what was known about the book at that time, so a review still knows it after it was deleted or changed: `title`, `authors` (list of names), `format` (`ebook` or `paper`) and, where known, `language` and `published`.
+The snapshot is what was known about the book at that time, so a review still knows it after it was deleted or changed: `title`, `authors` (list of names), `formats` (list of `paper`, `ebook` and `audio`) and, where known, `language` and `published`.
 
 ## Events from before the history
 

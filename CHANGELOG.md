@@ -4,6 +4,14 @@ All notable changes to this app are documented in this file.
 
 ## Unreleased
 
+### Formats and links
+
+- A book can be owned in several formats: as paper book, ebook and audiobook, at least one of them. Choose them in the sidebar, and when adding a book. A book with EPUB file is always an ebook, adding the EPUB file to a paper book keeps the paper book. "Add EPUB file" is shown below the formats of an ebook without file, instead of in the menu of the sidebar
+- Add audiobooks, e.g. the ones you listen to on Spotify or Audible, with "Add audiobook" in the menu to add books
+- Links: save where you listen to an audiobook, e.g. on Spotify or Audible. The sidebar shows "Listen on Spotify", which opens the book in the service, or its app on your phone
+- The cover shows the formats of a book, unless it is only an ebook. With books in more than one format, the navigation lists the formats to show the books of one format
+- Formats and links are saved in the `metadata.opf` of the book, like its other details
+
 ### Reading history
 
 - The app now keeps a history of your reading: when you add, start, finish, rate and delete books, write notes and add highlights. It is kept when a book is deleted or read again, for a review of your reading year later. The books already in your library are added to it with their finish dates and ratings

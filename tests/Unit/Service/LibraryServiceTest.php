@@ -12,6 +12,8 @@ namespace OCA\BookLibrary\Tests\Unit\Service;
 use OCA\BookLibrary\Db\Book;
 use OCA\BookLibrary\Db\BookMapper;
 use OCA\BookLibrary\Db\HighlightLinkMapper;
+use OCA\BookLibrary\Service\BookEntry;
+use OCA\BookLibrary\Service\BookMetadata;
 use OCA\BookLibrary\Service\CoverService;
 use OCA\BookLibrary\Service\EpubParser;
 use OCA\BookLibrary\Service\HistoryService;
@@ -120,10 +122,10 @@ class LibraryServiceTest extends TestCase {
 	/**
 	 * Book "Shelf/Book/book.epub" with the given reading status
 	 */
-	private function existingBook(string $status = Book::STATUS_UNREAD): Book {
+	private function existingBook(string $status = Book::STATUS_UNREAD, ?string $opf = null): Book {
 		$file = $this->epub('Shelf/Book/book.epub');
 		$folder = $file->getParent();
-		$folder->method('getDirectoryListing')->willReturn([$file]);
+		$folder->method('getDirectoryListing')->willReturn($opf === null ? [$file] : [$file, $this->opf('Shelf/Book/metadata.opf', $opf)]);
 		$this->root->method('getFirstNodeById')->with($folder->getId())->willReturn($folder);
 		$book = new Book();
 		$book->setId(1);
@@ -152,6 +154,12 @@ class LibraryServiceTest extends TestCase {
 			'invalid isbn' => [['isbn' => '978-0-316-08068-3', 'tags' => ['new tag']], '"978-0-316-08068-3" is not a valid ISBN'],
 			'invalid language' => [['language' => 'english!', 'status' => 'read'], 'Invalid language'],
 			'publisher too long' => [['publisher' => str_repeat('x', 513)], 'Publisher must not be longer than 512 characters'],
+			'unknown format' => [['formats' => ['vinyl'], 'tags' => ['new tag']], 'Unknown format'],
+			'formats no list' => [['formats' => 'paper'], 'Unknown format'],
+			'script link' => [['links' => ['audio' => 'javascript:alert(1)'], 'tags' => ['new tag']], 'Please enter a link starting with https://'],
+			'link without host' => [['links' => ['audio' => 'https://']], 'Please enter a link starting with https://'],
+			'link for ebook' => [['links' => ['ebook' => 'https://www.kobo.com/ebook/emma']], 'Invalid value for links'],
+			'link for paper' => [['links' => ['paper' => 'https://example.org/']], 'Invalid value for links'],
 		];
 	}
 
@@ -181,7 +189,7 @@ class LibraryServiceTest extends TestCase {
 
 		$this->assertSame([
 			['type' => 'finished', 'folderId' => $book->getFolderId(), 'data' => [
-				'title' => 'Emma', 'authors' => ['Jane Austen'], 'format' => 'ebook', 'shelf' => 'Shelf', 'from' => 'unread', 'upNext' => true,
+				'title' => 'Emma', 'authors' => ['Jane Austen'], 'formats' => ['ebook'], 'shelf' => 'Shelf', 'from' => 'unread', 'upNext' => true,
 			], 'occurredAt' => $book->getFinishedAt()],
 			['type' => 'rated', 'folderId' => $book->getFolderId(), 'data' => ['rating' => 5, 'previous' => null], 'occurredAt' => null],
 		], $this->events);
@@ -272,7 +280,7 @@ class LibraryServiceTest extends TestCase {
 
 		$this->assertSame([
 			['type' => 'removed', 'folderId' => $book->getFolderId(), 'data' => [
-				'title' => 'Emma', 'authors' => ['Jane Austen'], 'format' => 'ebook', 'shelf' => 'Shelf',
+				'title' => 'Emma', 'authors' => ['Jane Austen'], 'formats' => ['ebook'], 'shelf' => 'Shelf',
 			], 'occurredAt' => null],
 		], $this->events);
 	}
@@ -426,7 +434,7 @@ class LibraryServiceTest extends TestCase {
 
 		$this->assertCount(1, $library['books']);
 		$book = $library['books'][0];
-		$this->assertSame('paper', $book['format']);
+		$this->assertSame(['paper'], $book['formats']);
 		$this->assertSame('Borrowed', $book['shelf']);
 		$this->assertSame('Der Process', $book['title']);
 		$this->assertNull($book['fileId']);
@@ -472,7 +480,7 @@ class LibraryServiceTest extends TestCase {
 			'language' => 'de',
 		]);
 
-		$this->assertSame('paper', $result['format']);
+		$this->assertSame(['paper'], $result['formats']);
 		$this->assertSame('Der Process', $result['title']);
 		$this->assertSame('9780316080682', $result['isbn']);
 		$this->assertSame([['name' => 'Franz Kafka', 'sortName' => null]], $result['authors']);
@@ -483,7 +491,7 @@ class LibraryServiceTest extends TestCase {
 
 		$this->assertSame([
 			['type' => 'added', 'folderId' => $folder->getId(), 'data' => [
-				'title' => 'Der Process', 'authors' => ['Franz Kafka'], 'format' => 'paper', 'language' => 'de', 'shelf' => null,
+				'title' => 'Der Process', 'authors' => ['Franz Kafka'], 'formats' => ['paper'], 'language' => 'de', 'shelf' => null,
 			], 'occurredAt' => 1000],
 		], $this->events);
 	}
@@ -530,6 +538,126 @@ class LibraryServiceTest extends TestCase {
 		$this->assertStringContainsString('<dc:title>Better title</dc:title>', (string)$written);
 		$this->assertStringNotContainsString('dc:creator', (string)$written);
 		$this->assertStringNotContainsString('dc:language', (string)$written);
+	}
+
+	public function testFormatsAndLinksAreWrittenToMetadataOpf(): void {
+		$book = $this->existingBook();
+		$folder = $this->root->getFirstNodeById($book->getFolderId());
+		$written = null;
+		$folder->expects($this->once())->method('newFile')
+			->willReturnCallback(function (string $name, string $xml) use (&$written) {
+				$written = $xml;
+				return $this->opf('Shelf/Book/metadata.opf', $xml);
+			});
+
+		$this->service->updateBook($this->user, $book->getFolderId(), [
+			'formats' => ['paper', 'ebook'],
+			'links' => ['audio' => ' https://www.audible.de/pd/B0123 '],
+		]);
+
+		$meta = (new EpubParser())->parseOpf((string)$written);
+		// the EPUB file makes it an ebook, the link an audiobook
+		$this->assertSame(['paper', 'audio'], $meta?->formats);
+		$this->assertSame(['audio' => 'https://www.audible.de/pd/B0123'], $meta?->links);
+		$this->assertSame(['paper', 'ebook', 'audio'], $meta?->effectiveFormats(true));
+		$this->assertStringNotContainsString('dc:title', (string)$written);
+	}
+
+	/**
+	 * Create a book without EPUB file and return the metadata.opf written for it
+	 *
+	 * @param array<string, mixed> $data
+	 */
+	private function createBookWithoutEpub(array $data): string {
+		$folder = $this->folder(self::ROOT . '/Dune');
+		$folder->method('searchByMime')->willReturn([]);
+		$this->root->method('getNonExistingName')->willReturnArgument(0);
+		$this->root->method('newFolder')->willReturn($folder);
+		$written = null;
+		$folder->method('newFile')->willReturnCallback(function (string $name, string $xml) use (&$written) {
+			$written = $xml;
+			return $this->opf('Dune/metadata.opf', $xml);
+		});
+		$this->root->method('getFirstNodeById')->willReturn($folder);
+		$folder->method('getDirectoryListing')->willReturn([]);
+		$this->mapper->method('findByFolderId')->willReturnCallback(fn () => $this->inserted);
+		$this->tags->method('getTagsForFolders')->willReturn([]);
+		try {
+			$this->service->createPaperBook($this->user, ['title' => 'Dune'] + $data);
+		} catch (LibraryException) {
+			// the mocked folder has no files, so the book itself is not found afterwards
+		}
+		return (string)$written;
+	}
+
+	public function testAnAudiobookWithoutFiles(): void {
+		$xml = $this->createBookWithoutEpub(['formats' => ['audio'], 'links' => ['audio' => 'https://open.spotify.com/audiobook/xyz']]);
+
+		$meta = (new EpubParser())->parseOpf($xml);
+		$this->assertSame(['audio'], $meta?->effectiveFormats(false));
+		$this->assertSame(['audio' => 'https://open.spotify.com/audiobook/xyz'], $meta?->links);
+		$this->assertSame(['audio'], $this->inserted?->getFormatList());
+		$this->assertSame(['audio' => 'https://open.spotify.com/audiobook/xyz'], $this->inserted?->getLinkMap());
+	}
+
+	public function testWithoutFormatsABookWithoutEpubIsAPaperBook(): void {
+		$xml = $this->createBookWithoutEpub([]);
+
+		$this->assertStringNotContainsString('book_library:', $xml);
+		$this->assertSame(['paper'], $this->inserted?->getFormatList());
+	}
+
+	public function testABookWithoutEpubNeedsAFormat(): void {
+		$this->root->expects($this->never())->method('newFolder');
+
+		$this->expectException(LibraryException::class);
+		$this->expectExceptionMessage('A book needs at least one format');
+		$this->service->createPaperBook($this->user, ['title' => 'Dune', 'formats' => []]);
+	}
+
+	public function testRemovingAFormatRemovesItsLink(): void {
+		$opf = (new OpfWriter())->write(null, (function () {
+			$meta = new BookMetadata();
+			$meta->title = 'Edited title';
+			$meta->formats = ['paper', 'audio'];
+			$meta->links = ['audio' => 'https://www.audible.de/pd/B0123'];
+			return $meta;
+		})());
+		$book = $this->existingBook(Book::STATUS_UNREAD, $opf);
+		$file = $this->root->getFirstNodeById($book->getFolderId())->getDirectoryListing()[1];
+		$written = null;
+		$file->expects($this->once())->method('putContent')->willReturnCallback(function (string $xml) use (&$written) {
+			$written = $xml;
+		});
+
+		$this->service->updateBook($this->user, $book->getFolderId(), ['formats' => ['ebook']]);
+
+		$meta = (new EpubParser())->parseOpf((string)$written);
+		$this->assertSame([], $meta?->formats);
+		$this->assertSame([], $meta?->links);
+		// the EPUB file keeps it an ebook
+		$this->assertSame(['ebook'], $meta?->effectiveFormats(true));
+		$this->assertSame('Edited title', $meta?->title);
+	}
+
+	public function testChangingOnlyTheFormatsDoesNotReadTheBookAgain(): void {
+		$meta = new BookMetadata();
+		$meta->title = 'Title in metadata.opf';
+		$book = $this->existingBook(Book::STATUS_UNREAD, (new OpfWriter())->write(null, $meta));
+		$folder = $this->root->getFirstNodeById($book->getFolderId());
+		[$epub, $opf] = $folder->getDirectoryListing();
+		// indexed with the current files
+		$book->setSourceVersion((new BookEntry($folder, 'Shelf', $epub, $opf, null))->sourceVersion());
+		$book->resetUpdatedFields();
+		$opf->expects($this->once())->method('putContent');
+		$this->mapper->expects($this->once())->method('update')->willReturnArgument(0);
+
+		$this->service->updateBook($this->user, $book->getFolderId(), ['links' => ['audio' => 'https://www.audible.de/pd/B0123']]);
+
+		// a new index would have read the title of metadata.opf
+		$this->assertSame('Emma', $book->getTitle());
+		$this->assertSame(['ebook', 'audio'], $book->getFormatList());
+		$this->assertSame(['audio' => 'https://www.audible.de/pd/B0123'], $book->getLinkMap());
 	}
 
 	public function testHighlightsAreFound(): void {

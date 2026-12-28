@@ -7,6 +7,7 @@ import { showError, showInfo, showLoading, showSuccess } from '@nextcloud/dialog
 import { loadState } from '@nextcloud/initial-state'
 import { computed, reactive } from 'vue'
 import { authorKey, authorSortName, compareNames, indexLetter } from './authors.js'
+import { withFormatChanges } from './formats.js'
 import { n, t } from './l10n.js'
 import logger from './logger.js'
 import * as api from './services/api.js'
@@ -464,6 +465,73 @@ export async function updateReading(book, changes) {
 		const fallback = 'rating' in changes ? t('Could not save the rating') : t('Could not save the reading status')
 		showError(api.errorMessage(error, fallback))
 	}
+}
+
+/** saving formats and links, by book: the changes made while a request is running */
+const formatSaves = new Map()
+
+/**
+ * Combine two changes of formats and links into one
+ *
+ * @param {object|null} first the earlier changes
+ * @param {object} second the later changes
+ */
+function mergeFormatChanges(first, second) {
+	if (!first) {
+		return second
+	}
+	const merged = { ...first, ...second }
+	if (first.links || second.links) {
+		// links of formats the later change removes would add them again
+		const kept = Object.entries(first.links ?? {})
+			.filter(([format, url]) => !url || !second.formats || second.formats.includes(format))
+		merged.links = { ...Object.fromEntries(kept), ...second.links }
+	}
+	return merged
+}
+
+/**
+ * Change the formats or links of a book. The change is shown right away and
+ * saved in the background, as writing metadata.opf can take a moment. One
+ * request per book runs at a time; the changes made meanwhile are sent
+ * together afterwards. If saving fails, the book is loaded again as the
+ * server has it.
+ *
+ * @param {object} book the book
+ * @param {object} changes formats (list) and/or links (URL or null by format)
+ */
+export function updateFormats(book, changes) {
+	replaceBook({ ...book, ...withFormatChanges(book, changes) })
+	const running = formatSaves.get(book.id)
+	if (running) {
+		running.next = mergeFormatChanges(running.next, changes)
+		return running.done
+	}
+	const save = { next: changes }
+	formatSaves.set(book.id, save)
+	save.done = (async () => {
+		try {
+			while (save.next) {
+				const sending = save.next
+				save.next = null
+				const saved = await api.updateBook(book.id, sending)
+				// with changes waiting, the answer would undo them on the screen
+				if (!save.next) {
+					replaceBook(saved)
+				}
+			}
+		} catch (error) {
+			showError(api.errorMessage(error, t('Could not update the book')))
+			try {
+				replaceBook(await api.getBook(book.id))
+			} catch (reloadError) {
+				logger.error('Could not load the book again', { error: reloadError })
+			}
+		} finally {
+			formatSaves.delete(book.id)
+		}
+	})()
+	return save.done
 }
 
 /**
