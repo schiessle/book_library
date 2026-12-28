@@ -4,9 +4,9 @@
 -->
 # Book library
 
-Your ebooks and paper books, organized right inside Nextcloud.
+Your ebooks, paper books and audiobooks, organized right inside Nextcloud.
 
-Book library turns a folder in your Nextcloud into a book shelf: it shows your books with their covers, lets you sort them onto shelves, tag them, keep notes and track what you are reading. It handles EPUB files as well as the paper books you own or borrow. Your books stay ordinary files in your Nextcloud, so they sync to your devices, can be shared like any other file and are still there if you ever stop using the app.
+Book library turns a folder in your Nextcloud into a book shelf: it shows your books with their covers, lets you sort them onto shelves, tag them, keep notes and track what you are reading. It handles EPUB files as well as the paper books you own or borrow and your audiobooks. Your books stay ordinary files in your Nextcloud, so they sync to your devices, can be shared like any other file and are still there if you ever stop using the app.
 
 ![The library overview with the books you are reading, your "Up next" list and the recently added books, among them a paper book](screenshots/1-library.png)
 
