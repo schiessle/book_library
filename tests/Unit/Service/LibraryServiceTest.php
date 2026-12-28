@@ -14,6 +14,7 @@ use OCA\BookLibrary\Db\BookMapper;
 use OCA\BookLibrary\Db\HighlightLinkMapper;
 use OCA\BookLibrary\Service\CoverService;
 use OCA\BookLibrary\Service\EpubParser;
+use OCA\BookLibrary\Service\HistoryService;
 use OCA\BookLibrary\Service\LibraryException;
 use OCA\BookLibrary\Service\LibraryService;
 use OCA\BookLibrary\Service\OpfWriter;
@@ -44,6 +45,8 @@ class LibraryServiceTest extends TestCase {
 	private ?Book $inserted = null;
 	/** @var array<string, array<string, list<File>>> results of Folder::search() by folder path and query */
 	private array $searches = [];
+	/** @var list<array{type: string, folderId: int, data: array<string, mixed>, occurredAt: ?int}> recorded history events */
+	private array $events = [];
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -67,6 +70,10 @@ class LibraryServiceTest extends TestCase {
 		$this->mapper->method('update')->willReturnArgument(0);
 		$this->mapper->method('insert')->willReturnCallback(fn (Book $book) => $this->inserted = $book);
 		$this->tags = $this->createMock(TagService::class);
+		$history = $this->createMock(HistoryService::class);
+		$history->method('record')->willReturnCallback(function (string $userId, int $folderId, string $type, array $data = [], ?int $occurredAt = null): void {
+			$this->events[] = ['type' => $type, 'folderId' => $folderId, 'data' => $data, 'occurredAt' => $occurredAt];
+		});
 		$this->service = new LibraryService(
 			$rootFolder,
 			$userConfig,
@@ -79,6 +86,7 @@ class LibraryServiceTest extends TestCase {
 			$filenameValidator,
 			$l10n,
 			$this->createMock(ITempManager::class),
+			$history,
 			$this->createMock(LoggerInterface::class),
 		);
 	}
@@ -122,6 +130,8 @@ class LibraryServiceTest extends TestCase {
 		$book->setUserId('alice');
 		$book->setFolderId($folder->getId());
 		$book->setFileId($file->getId());
+		$book->setTitle('Emma');
+		$book->setAuthorList([['name' => 'Jane Austen', 'sortName' => null]]);
 		$book->setStatus($status);
 		$book->resetUpdatedFields();
 		$this->mapper->method('findByFolderId')->willReturn($book);
@@ -168,6 +178,103 @@ class LibraryServiceTest extends TestCase {
 		$this->assertSame(5, $book->getRating());
 		$this->assertNull($book->getUpNext());
 		$this->assertEqualsWithDelta(time(), $book->getFinishedAt(), 5);
+
+		$this->assertSame([
+			['type' => 'finished', 'folderId' => $book->getFolderId(), 'data' => [
+				'title' => 'Emma', 'authors' => ['Jane Austen'], 'format' => 'ebook', 'shelf' => 'Shelf', 'from' => 'unread', 'upNext' => true,
+			], 'occurredAt' => $book->getFinishedAt()],
+			['type' => 'rated', 'folderId' => $book->getFolderId(), 'data' => ['rating' => 5, 'previous' => null], 'occurredAt' => null],
+		], $this->events);
+	}
+
+	public function testAFinishDateInThePastIsRecordedAsSuch(): void {
+		$book = $this->existingBook(Book::STATUS_READING);
+
+		$this->service->updateBook($this->user, $book->getFolderId(), ['status' => 'read', 'finishedAt' => 1700000000]);
+
+		$this->assertCount(1, $this->events);
+		$this->assertSame('finished', $this->events[0]['type']);
+		$this->assertSame('reading', $this->events[0]['data']['from']);
+		$this->assertSame(1700000000, $this->events[0]['occurredAt']);
+	}
+
+	public function testACorrectedFinishDateReplacesTheOldOne(): void {
+		$book = $this->existingBook(Book::STATUS_READ);
+		$book->setFinishedAt(1700000000);
+		$book->resetUpdatedFields();
+
+		$this->service->updateBook($this->user, $book->getFolderId(), ['finishedAt' => 1690000000]);
+		// unchanged, nothing to record
+		$this->service->updateBook($this->user, $book->getFolderId(), ['finishedAt' => 1690000000]);
+
+		$this->assertCount(1, $this->events);
+		$this->assertSame(1700000000, $this->events[0]['data']['replaces']);
+		$this->assertSame(1690000000, $this->events[0]['occurredAt']);
+	}
+
+	public function testABookReadEarlierHasNoFinishDate(): void {
+		$book = $this->existingBook();
+
+		// the rating dialog sends the status again, in case it is still being saved
+		$this->service->updateBook($this->user, $book->getFolderId(), ['status' => 'read', 'finishedAt' => null]);
+
+		$this->assertSame(Book::STATUS_READ, $book->getStatus());
+		$this->assertNull($book->getFinishedAt());
+		$this->assertCount(1, $this->events);
+		$this->assertSame('finished', $this->events[0]['type']);
+		$this->assertTrue($this->events[0]['data']['earlier']);
+		$this->assertArrayNotHasKey('replaces', $this->events[0]['data']);
+		$this->assertNull($this->events[0]['occurredAt']);
+	}
+
+	public function testMarkedAsReadAndThenReadEarlier(): void {
+		$book = $this->existingBook();
+
+		$this->service->updateBook($this->user, $book->getFolderId(), ['status' => 'read']);
+		$finishedAt = $book->getFinishedAt();
+		$this->service->updateBook($this->user, $book->getFolderId(), ['status' => 'read', 'finishedAt' => null]);
+
+		$this->assertNull($book->getFinishedAt());
+		$this->assertCount(2, $this->events);
+		$this->assertTrue($this->events[1]['data']['earlier']);
+		$this->assertSame($finishedAt, $this->events[1]['data']['replaces']);
+	}
+
+	public function testOtherStatusChangesAreRecorded(): void {
+		$book = $this->existingBook();
+
+		$this->service->updateBook($this->user, $book->getFolderId(), ['status' => 'reading']);
+		$this->service->updateBook($this->user, $book->getFolderId(), ['status' => 'dnf']);
+		$this->service->updateBook($this->user, $book->getFolderId(), ['status' => 'dnf']);
+
+		$this->assertSame([
+			['type' => 'status', 'folderId' => $book->getFolderId(), 'data' => ['from' => 'unread', 'to' => 'reading'], 'occurredAt' => null],
+			['type' => 'status', 'folderId' => $book->getFolderId(), 'data' => ['from' => 'reading', 'to' => 'dnf'], 'occurredAt' => null],
+		], $this->events);
+	}
+
+	public function testFailedChangesAreNotRecorded(): void {
+		$book = $this->existingBook();
+
+		try {
+			$this->service->updateBook($this->user, $book->getFolderId(), ['status' => 'read', 'rating' => 6]);
+		} catch (LibraryException) {
+		}
+
+		$this->assertSame([], $this->events);
+	}
+
+	public function testDeletedBooksStayInTheHistory(): void {
+		$book = $this->existingBook(Book::STATUS_READ);
+		$this->mapper->expects($this->once())->method('delete')->with($book);
+
+		$this->service->deleteBook($this->user, $book->getFolderId());
+
+		$this->assertSame([
+			['type' => 'removed', 'folderId' => $book->getFolderId(), 'data' => [
+				'title' => 'Emma', 'authors' => ['Jane Austen'], 'format' => 'ebook', 'shelf' => 'Shelf',
+			], 'occurredAt' => null],
+		], $this->events);
 	}
 
 	public function testRatingIsKeptWhenReadingAgain(): void {
@@ -373,6 +480,12 @@ class LibraryServiceTest extends TestCase {
 		$this->assertStringContainsString('<dc:title>Der Process</dc:title>', (string)$written);
 		$this->assertStringContainsString('Franz Kafka</dc:creator>', (string)$written);
 		$this->assertStringContainsString('>9780316080682</dc:identifier>', (string)$written);
+
+		$this->assertSame([
+			['type' => 'added', 'folderId' => $folder->getId(), 'data' => [
+				'title' => 'Der Process', 'authors' => ['Franz Kafka'], 'format' => 'paper', 'language' => 'de', 'shelf' => null,
+			], 'occurredAt' => 1000],
+		], $this->events);
 	}
 
 	public function testControlCharactersAreRemovedFromTitlesAndFolderNames(): void {
@@ -446,6 +559,8 @@ class LibraryServiceTest extends TestCase {
 
 		$this->service->setHighlights($this->user, $book->getFolderId(), '');
 		$this->service->setHighlights($this->user, $book->getFolderId(), '> First quote');
+
+		$this->assertSame(['highlights'], array_column($this->events, 'type'));
 	}
 
 	public function testHomeFolderCanNotBeTheLibrary(): void {

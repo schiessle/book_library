@@ -254,8 +254,9 @@ class ApiController extends OCSController {
 	 * for ebooks empty values fall back to the EPUB's metadata. shelf
 	 * (string, empty for none), tags (list of tag names, missing tags are
 	 * created), status (unread, reading, read or dnf), finishedAt (unix
-	 * timestamp, read books only), upNext (bool) and rating (1 to 5, empty
-	 * for none, read books only).
+	 * timestamp, null for a book read earlier without date, read books
+	 * only; a book marked as read is finished now), upNext (bool) and
+	 * rating (1 to 5, empty for none, read books only).
 	 *
 	 * @param int $id Id of the book, the file id of its folder
 	 * @return DataResponse<Http::STATUS_OK, BookLibraryBook, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>

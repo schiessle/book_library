@@ -4,6 +4,12 @@ All notable changes to this app are documented in this file.
 
 ## Unreleased
 
+### Reading history
+
+- The app now keeps a history of your reading: when you add, start, finish, rate and delete books, write notes and add highlights. It is kept when a book is deleted or read again, for a review of your reading year later. The books already in your library are added to it with their finish dates and ratings
+- "I read it earlier": when you mark a book as read, you can say you read it before instead of today, e.g. for the books you add when starting with the app. Such books keep no finish date and don't show up under "Recently finished" on the dashboard
+- The finish date in the sidebar is now shown as text, with a menu to change it: finished today, choose a date, or read earlier
+
 ### Dashboard
 
 - Dashboard widgets: "Up next" shows the next books on your list, "Recently finished" the books you finished last and what to add next: a rating, notes or highlights. A book opens in the app with its details

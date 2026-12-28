@@ -2619,7 +2619,7 @@
             "put": {
                 "operationId": "api-update-book",
                 "summary": "Change a book",
-                "description": "Only the fields which are sent are changed: title, authors (list of names), isbn, language (e.g. \"en\"), publisher, published (e.g. a year) and description are written to the metadata.opf in the book folder; for ebooks empty values fall back to the EPUB's metadata. shelf (string, empty for none), tags (list of tag names, missing tags are created), status (unread, reading, read or dnf), finishedAt (unix timestamp, read books only), upNext (bool) and rating (1 to 5, empty for none, read books only).",
+                "description": "Only the fields which are sent are changed: title, authors (list of names), isbn, language (e.g. \"en\"), publisher, published (e.g. a year) and description are written to the metadata.opf in the book folder; for ebooks empty values fall back to the EPUB's metadata. shelf (string, empty for none), tags (list of tag names, missing tags are created), status (unread, reading, read or dnf), finishedAt (unix timestamp, null for a book read earlier without date, read books only; a book marked as read is finished now), upNext (bool) and rating (1 to 5, empty for none, read books only).",
                 "tags": [
                     "api"
                 ],

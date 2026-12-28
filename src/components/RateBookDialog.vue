@@ -12,7 +12,7 @@
 		<div class="rate-book">
 			<BookCover :book="book" class="rate-book__cover" />
 			<p class="rate-book__question">
-				{{ t('You finished "{title}". How did you like it?', { title: book.title }) }}
+				{{ question }}
 			</p>
 			<StarRating
 				:modelValue="rating"
@@ -32,6 +32,7 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import BookCover from './BookCover.vue'
 import StarRating from './StarRating.vue'
 import { t } from '../l10n.js'
+import { STATUS_READ } from '../status.js'
 import { updateReading } from '../store.js'
 
 /** time to show the chosen stars before the dialog closes */
@@ -60,6 +61,7 @@ export default {
 			rating: this.book.rating ?? null,
 			preview: 0,
 			closing: null,
+			readEarlier: false,
 		}
 	},
 
@@ -76,8 +78,25 @@ export default {
 			return captions[this.preview || this.rating || 0]
 		},
 
+		question() {
+			return this.readEarlier
+				? t('You read "{title}" earlier. How did you like it?', { title: this.book.title })
+				: t('You finished "{title}". How did you like it?', { title: this.book.title })
+		},
+
 		buttons() {
-			return [{ label: t('Skip'), callback: () => this.$emit('close') }]
+			const skip = { label: t('Skip'), callback: () => this.$emit('close') }
+			if (this.readEarlier) {
+				return [skip]
+			}
+			return [{
+				label: t('I read it earlier'),
+				// the dialog stays open for the rating
+				callback: () => {
+					this.markReadEarlier()
+					return false
+				},
+			}, skip]
 		},
 	},
 
@@ -86,6 +105,16 @@ export default {
 	},
 
 	methods: {
+		/**
+		 * A book read before, e.g. added when starting with the app: it
+		 * keeps no finish date, so it doesn't count for the current year.
+		 * The status is sent again, in case saving it is still in progress.
+		 */
+		markReadEarlier() {
+			this.readEarlier = true
+			updateReading(this.book, { status: STATUS_READ, finishedAt: null })
+		},
+
 		rate(rating) {
 			this.rating = rating
 			updateReading(this.book, { rating })

@@ -19,7 +19,7 @@ Book library turns a folder in your Nextcloud into a book shelf: it shows your b
 - **Metadata from the book**: title, authors, ISBN, language, publisher, year, description and cover are read from the EPUB file (EPUB 2 and EPUB 3). You can correct them; your changes are saved next to the book and win over the EPUB file
 - **Tags**: tag your books with the regular Nextcloud tags, so they show up in the Files app as well
 - **Authors**: an A–Z index of all authors, sorted by last name, and a page for each author
-- **Reading status**: mark books as unread, reading, read or didn't finish. Read books remember when you finished them
+- **Reading status**: mark books as unread, reading, read or didn't finish. Read books remember when you finished them. For books you read before you started with the app, choose "I read it earlier" instead of a date
 - **Up next**: line up the books you want to read next and change the order by drag and drop
 - **Ratings**: give the books you have read one to five stars. When you finish a book, the app asks how you liked it
 - **Notes**: write notes about a book. They are shown formatted and edited with the editor of Nextcloud's Text app, in the sidebar or in a larger window. They are saved as a `README.md` next to the book, so you can also edit them in the Files app or the Text app
