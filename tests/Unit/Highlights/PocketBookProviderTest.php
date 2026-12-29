@@ -173,6 +173,23 @@ class PocketBookProviderTest extends TestCase {
 		$this->assertEquals([new Highlight('u1', 'A passage', 'My note', '#epubcfi(/6/4!/4:2)', 1674761618, 'yellow')], $highlights);
 	}
 
+	public function testThePagesAreReadFromThePosition(): void {
+		$this->connected(self::NOW + 3600);
+		$this->client->method('noteIds')->willReturn(['one', 'two', 'none']);
+		$this->client->method('note')->willReturnCallback(fn (string $token, string $hash, string $uuid) => [
+			'type' => ['value' => 'note'],
+			'quotation' => match ($uuid) {
+				'one' => ['begin' => 'pbr:/page?page=56&offs=522#epubcfi(/6/48!/4/4/1)', 'end' => 'pbr:/page?page=56&offs=713#epubcfi(/6/48!/4/4/1:191)', 'text' => 'One page'],
+				'two' => ['begin' => 'pbr:/page?page=56&offs=522#epubcfi(/6/48!/4/4/1)', 'end' => 'pbr:/page?page=57&offs=10#epubcfi(/6/48!/4/6/1:20)', 'text' => 'Two pages'],
+				default => ['begin' => '#epubcfi(/6/4!/4:2)', 'text' => 'No page'],
+			},
+		]);
+
+		$pages = array_map(fn (Highlight $h) => [$h->page, $h->endPage], $this->provider->getHighlights('jane', 'abc'));
+
+		$this->assertSame([[56, null], [56, 57], [null, null]], $pages);
+	}
+
 	public function testDisconnectRemovesEverything(): void {
 		$this->connected(self::NOW + 3600);
 

@@ -109,8 +109,8 @@ class HighlightSyncServiceTest extends TestCase {
 			new RemoteBook('hash-1', 'Pride and Prejudice', ['Jane Austen'], md5: '00112233445566778899AABBCCDDEEFF'),
 		]);
 		$this->provider->expects($this->once())->method('getHighlights')->with('jane', 'hash-1', [])->willReturn([
-			new Highlight('b', 'Second', cfi: 'epubcfi(/6/8!/4:0)'),
-			new Highlight('a', 'First', 'My note', cfi: 'epubcfi(/6/4!/4:0)'),
+			new Highlight('b', 'Second', cfi: 'epubcfi(/6/8!/4:0)', page: 7, endPage: 8),
+			new Highlight('a', 'First', 'My note', cfi: 'epubcfi(/6/4!/4:0)', page: 3),
 		]);
 
 		$result = $this->service->sync($this->user, self::BOOK_ID, 'pocketbook');
@@ -118,7 +118,7 @@ class HighlightSyncServiceTest extends TestCase {
 		$this->assertSame('synced', $result['status']);
 		$this->assertSame(2, $result['added']);
 		$this->assertSame('Pride and Prejudice', $result['remoteTitle']);
-		$this->assertSame("> First\n\n**Note:** My note\n\n> Second\n", $this->written);
+		$this->assertSame("> First\n\nPage 3\n\n**Note:** My note\n\n> Second\n\nPages 7–8\n", $this->written);
 		$this->assertSame('hash-1', $this->saved?->getRemoteId());
 		$this->assertSame(['b', 'a'], $this->saved?->getImportedIds());
 	}

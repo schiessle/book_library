@@ -36,6 +36,28 @@ class HighlightFormatterTest extends TestCase {
 		);
 	}
 
+	public function testThePageFollowsThePassage(): void {
+		$pageLabel = fn (int $first, int $last): string => $first === $last ? "Page $first" : "Pages {$first}–{$last}";
+		$markdown = $this->formatter->format([
+			new Highlight('1', 'One page', 'My note', page: 56),
+			new Highlight('2', 'Two pages', page: 56, endPage: 57),
+			new Highlight('3', 'Only the end is known', endPage: 12),
+			new Highlight('4', 'No page'),
+		], 'Note:', $pageLabel);
+
+		$this->assertSame(
+			"> One page\n\nPage 56\n\n**Note:** My note\n\n"
+			. "> Two pages\n\nPages 56–57\n\n"
+			. "> Only the end is known\n\nPage 12\n\n"
+			. '> No page',
+			$markdown,
+		);
+	}
+
+	public function testWithoutPageLabelNoPageIsWritten(): void {
+		$this->assertSame('> A passage', $this->formatter->format([new Highlight('1', 'A passage', page: 3)], 'Note:'));
+	}
+
 	public function testMarkdownInThePassageIsEscaped(): void {
 		$markdown = $this->formatter->format([
 			new Highlight('1', "# not a heading\n- not a list\n1984. not a list\n*not bold* <b>not html</b>"),

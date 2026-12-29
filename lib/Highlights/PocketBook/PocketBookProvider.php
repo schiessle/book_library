@@ -206,14 +206,31 @@ class PocketBookProvider implements IHighlightProvider {
 			$created = $updated === null ? null : (strtotime($updated) ?: null);
 		}
 		$color = is_array($note['color'] ?? null) ? self::string($note['color']['value'] ?? null) : null;
+		$begin = self::string($quotation['begin'] ?? null) ?? self::string($mark['anchor'] ?? null);
+		$page = self::page($begin);
+		$endPage = self::page(self::string($quotation['end'] ?? null));
 		return new Highlight(
 			$uuid,
 			$text,
 			$comment,
-			self::string($quotation['begin'] ?? null) ?? self::string($mark['anchor'] ?? null),
+			$begin,
 			$created,
 			$color,
+			$page ?? $endPage,
+			$page !== null && $endPage !== null && $endPage > $page ? $endPage : null,
 		);
+	}
+
+	/**
+	 * The page from a position of the PocketBook reader, like
+	 * "pbr:/page?page=56&offs=522#epubcfi(/6/48!/4/4/1)"
+	 */
+	private static function page(?string $position): ?int {
+		if ($position === null || preg_match('/[?&]page=(\d+)/', $position, $match) !== 1) {
+			return null;
+		}
+		$page = (int)$match[1];
+		return $page > 0 ? $page : null;
 	}
 
 	/**
