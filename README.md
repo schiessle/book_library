@@ -118,7 +118,9 @@ EPUB files larger than 50 MB can't be sent; your mail server may allow less. The
 
 ## Installation
 
-The app is not in the Nextcloud app store yet. Install a release from GitHub:
+Install the app from the [Nextcloud App Store](https://apps.nextcloud.com/apps/book_library): open Apps in Nextcloud, search for "Book library" and choose "Download and enable", or run `occ app:install book_library`. Nextcloud then shows updates like for every other app.
+
+To install a release by hand instead, for example on a server without access to the App Store:
 
 1. Download `book_library-<version>.tar.gz` from the [releases](https://github.com/schiessle/book_library/releases). Optionally check it with the `.sha256` file next to it: `sha256sum -c book_library-<version>.tar.gz.sha256`
 2. Unpack it into the apps folder of your Nextcloud, usually `custom_apps`, and make it readable for the web server:
@@ -178,9 +180,16 @@ To publish a release:
 
 1. Change the version in `appinfo/info.xml` and `package.json` (run `npm install --package-lock-only` to update the lock file)
 2. Add a section for the version to `CHANGELOG.md`, like `## 1.1.0 – 2027-03-01`: it becomes the release notes
-3. Commit, then tag and push: `git tag -s v1.1.0 -m "Book library 1.1.0" && git push origin v1.1.0`
+3. Commit, then tag and push: `git tag -s v1.1.0 -m "Book library 1.1.0" && git push origin v1.1.0`. The release workflow checks that the tag matches the version in `info.xml`, builds and tests the archive and publishes it as a GitHub release
+4. Sign the archive and publish it in the [Nextcloud App Store](https://apps.nextcloud.com/developer/apps/releases/new):
 
-The release workflow checks that the tag matches the version in `info.xml`, builds and tests the archive and publishes it as a GitHub release.
+   ```bash
+   scripts/sign-release.sh 1.1.0
+   ```
+
+   The script downloads the archive from the GitHub release, checks it against its checksum and that it contains the version, signs it with the private key and checks the signature with the certificate. Paste the download link and the signature it prints into the upload form. The key and the certificate are expected in `~/.nextcloud/certificates/book_library.key` and `.crt`; other paths can be given as the second and third argument.
+
+The private key stays on the machine of the release manager: the App Store only needs the signature of the archive. The files in the archive are not code signed (no `appinfo/signature.json`), which is only required for apps the App Store features. Once a release is code signed, all later releases must be signed as well.
 
 Database changes after a release need a new migration in `lib/Migration/`; released migrations must not be changed.
 
