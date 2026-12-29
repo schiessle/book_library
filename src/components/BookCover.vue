@@ -118,7 +118,9 @@ export default {
 	font-weight: bold;
 	font-size: 1.1em;
 	line-height: 1.3;
-	overflow-wrap: anywhere;
+	/* break long words only if they don't fit, with a hyphen where the language allows it */
+	overflow-wrap: break-word;
+	hyphens: auto;
 	display: -webkit-box;
 	-webkit-line-clamp: 6;
 	-webkit-box-orient: vertical;
