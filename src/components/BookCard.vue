@@ -183,6 +183,11 @@ export default {
 	display: block;
 }
 
+/* keep the title and author of covers without image clear of the badges in the corners */
+.book-card__cover :deep(.book-cover__text) {
+	padding-block: calc(3 * var(--default-grid-baseline) + 26px);
+}
+
 .book-card__status {
 	position: absolute;
 	inset-inline-start: var(--default-grid-baseline);

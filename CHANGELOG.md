@@ -44,6 +44,11 @@ All notable changes to this app are documented in this file.
 - Highlight sync: import the highlights and notes made on a PocketBook e-reader or in the PocketBook app from the PocketBook cloud into the `highlights.md` of a book. Connect the account in the library settings, then sync a book from its menu or its "Highlights" tab. The book is found by its file, ISBN or title, or chosen from a list; each sync appends only new highlights, below a heading with the date. After deleting or emptying `highlights.md`, the next sync imports all highlights again
 - Other apps can add highlight services for other e-readers with `IHighlightProvider` and `RegisterHighlightProvidersEvent`, see [Writing a highlight service](docs/highlight-providers.md)
 
+### Fixes
+
+- A book you add now shows up at the start of "Recently added". Before, the row stayed at the book which was first before, which hid the new one
+- Covers without image no longer break the words of the title in the middle, and the badges on the cover no longer hide its title
+
 ## 1.0.0 – 2026-12-26
 
 First release. Requires Nextcloud 32 or newer and PHP 8.2 or newer.

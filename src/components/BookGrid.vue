@@ -32,6 +32,26 @@ export default {
 			default: false,
 		},
 	},
+
+	watch: {
+		/**
+		 * A row which shows its first books keeps showing them when a book
+		 * is added in front, e.g. under "Recently added". Without this the
+		 * browser snaps back to the book which was first before.
+		 */
+		books: {
+			flush: 'pre',
+			handler() {
+				const element = this.$el
+				if (!this.row || !element || Math.abs(element.scrollLeft) > 1) {
+					return
+				}
+				this.$nextTick(() => {
+					element.scrollLeft = 0
+				})
+			},
+		},
+	},
 }
 </script>
 
