@@ -3,7 +3,7 @@
     "info": {
         "title": "book_library-full",
         "version": "0.0.1",
-        "description": "Organize your ebooks and paper books on shelves, track your reading and keep notes",
+        "description": "Organize your ebooks, paper books and audiobooks on shelves, track your reading and keep notes",
         "license": {
             "name": "agpl"
         }

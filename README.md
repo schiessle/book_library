@@ -8,7 +8,7 @@ Your ebooks, paper books and audiobooks, organized right inside Nextcloud.
 
 Book library turns a folder in your Nextcloud into a book shelf: it shows your books with their covers, lets you sort them onto shelves, tag them, keep notes and track what you are reading. It handles EPUB files as well as the paper books you own or borrow and your audiobooks. Your books stay ordinary files in your Nextcloud, so they sync to your devices, can be shared like any other file and are still there if you ever stop using the app.
 
-![The library overview with the books you are reading, your "Up next" list and the recently added books, among them a paper book](screenshots/1-library.png)
+![The library overview with the books you are reading, your "Up next" list and the recently added books, among them a book you own as paper book and audiobook](screenshots/1-library.png)
 
 ## Features
 
@@ -36,7 +36,7 @@ Book library turns a folder in your Nextcloud into a book shelf: it shows your b
 
 | | |
 |---|---|
-| ![A paper book with its details in the sidebar](screenshots/2-paper-book.png) | ![The highlights of a book, shown formatted](screenshots/3-highlights.png) |
+| ![A book you own as paper book and audiobook, with "Listen on Spotify" in the sidebar](screenshots/2-paper-book.png) | ![The highlights of a book, shown formatted](screenshots/3-highlights.png) |
 | ![Notes in the large editor of the Text app](screenshots/4-notes-editor.png) | ![Editing the details of a book, with the online search](screenshots/5-edit-details.png) |
 | ![The books you have read, best rated first](screenshots/6-read-best-rated.png) | ![All authors from A to Z](screenshots/7-authors.png) |
 | ![Rating a book after finishing it](screenshots/8-rate-the-book.png) | ![The "Up next" and "Recently finished" widgets on the Nextcloud dashboard](screenshots/9-dashboard.png) |
