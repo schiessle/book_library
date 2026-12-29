@@ -289,12 +289,15 @@ new Highlight(
 	cfi: 'epubcfi(/6/4!/4/2/1:0)',         // optional, position in the book as EPUB CFI
 	createdAt: 1798372800,                 // optional, Unix timestamp
 	color: 'yellow',                       // optional, not shown yet
+	page: 56,                              // optional, page of the passage
+	endPage: 57,                           // optional, last page if the passage spans several pages
 );
 ```
 
 - The `id` is what makes "only new highlights" work. It **must be stable**: the same highlight has to get the same id on every sync. If your service has no ids, build one from what doesn't change, for example `md5($position . $text)`.
 - Text and note are plain text. Don't escape Markdown, the Book library does that.
 - `cfi` is used to sort. If any highlight of a sync has no CFI, all are sorted by `createdAt` instead. Prefixes before `epubcfi(`, such as `#` or `pbr:/external#`, are fine.
+- `page` is shown below the passage, as "Page 56", or "Pages 56–57" with an `endPage`, in the language of the user. Give the page as the reading app shows it to the user.
 
 ### `HighlightProviderException`
 

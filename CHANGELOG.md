@@ -41,7 +41,7 @@ All notable changes to this app are documented in this file.
 
 ### Highlights
 
-- Highlight sync: import the highlights and notes made on a PocketBook e-reader or in the PocketBook app from the PocketBook cloud into the `highlights.md` of a book. Connect the account in the library settings, then sync a book from its menu or its "Highlights" tab. The book is found by its file, ISBN or title, or chosen from a list; each sync appends only new highlights, below a heading with the date. After deleting or emptying `highlights.md`, the next sync imports all highlights again
+- Highlight sync: import the highlights and notes made on a PocketBook e-reader or in the PocketBook app from the PocketBook cloud into the `highlights.md` of a book. Connect the account in the library settings, then sync a book from its menu or its "Highlights" tab. The book is found by its file, ISBN or title, or chosen from a list; each sync appends only new highlights, below a heading with the date. The page of each highlight is shown below it, e.g. "Page 56". After deleting or emptying `highlights.md`, the next sync imports all highlights again
 - Other apps can add highlight services for other e-readers with `IHighlightProvider` and `RegisterHighlightProvidersEvent`, see [Writing a highlight service](docs/highlight-providers.md)
 
 ### Fixes

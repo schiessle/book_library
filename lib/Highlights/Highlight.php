@@ -23,6 +23,8 @@ class Highlight {
 	 * @param ?string $cfi position in the book as EPUB CFI ("epubcfi(/6/4!/4/2/1:0)"), used to sort the highlights
 	 * @param ?int $createdAt Unix timestamp, used to sort the highlights if there is no position
 	 * @param ?string $color the color of the highlight, e.g. "yellow"
+	 * @param ?int $page page of the passage as the reading app counts it, shown below the passage
+	 * @param ?int $endPage last page of a passage that spans several pages
 	 */
 	public function __construct(
 		public readonly string $id,
@@ -31,6 +33,8 @@ class Highlight {
 		public readonly ?string $cfi = null,
 		public readonly ?int $createdAt = null,
 		public readonly ?string $color = null,
+		public readonly ?int $page = null,
+		public readonly ?int $endPage = null,
 	) {
 	}
 }

@@ -10,8 +10,8 @@ declare(strict_types=1);
 namespace OCA\BookLibrary\Highlights;
 
 /**
- * Writes highlights as Markdown: every passage is a quote, the note of the
- * user follows it
+ * Writes highlights as Markdown: every passage is a quote, followed by its
+ * page and the note of the user
  */
 class HighlightFormatter {
 	/**
@@ -36,8 +36,9 @@ class HighlightFormatter {
 	/**
 	 * @param list<Highlight> $highlights
 	 * @param string $noteLabel translated "Note:"
+	 * @param ?\Closure(int, int): string $pageLabel translated "Page 56" for one page, "Pages 56–57" for several
 	 */
-	public function format(array $highlights, string $noteLabel): string {
+	public function format(array $highlights, string $noteLabel, ?\Closure $pageLabel = null): string {
 		$blocks = [];
 		foreach ($highlights as $highlight) {
 			$parts = [];
@@ -47,6 +48,10 @@ class HighlightFormatter {
 					fn (string $line) => rtrim('> ' . self::escape($line)),
 					explode("\n", $text),
 				));
+			}
+			$page = $highlight->page ?? $highlight->endPage;
+			if ($pageLabel !== null && $page !== null && $page > 0) {
+				$parts[] = $pageLabel($page, max($page, $highlight->endPage ?? $page));
 			}
 			$note = self::clean($highlight->note ?? '');
 			if ($note !== '') {

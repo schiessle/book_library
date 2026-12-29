@@ -179,7 +179,13 @@ class HighlightSyncService {
 	 * @param list<Highlight> $highlights
 	 */
 	private function append(string $content, array $highlights, string $providerName): string {
-		$markdown = $this->formatter->format($highlights, $this->l10n->t('Note:'));
+		$markdown = $this->formatter->format(
+			$highlights,
+			$this->l10n->t('Note:'),
+			fn (int $first, int $last): string => $first === $last
+				? $this->l10n->t('Page %s', [$first])
+				: $this->l10n->t('Pages %1$s–%2$s', [$first, $last]),
+		);
 		if (trim($content) === '') {
 			return $markdown . "\n";
 		}

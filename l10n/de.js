@@ -194,6 +194,8 @@ OC.L10N.register(
     "Open in a larger editor": "In einem größeren Editor öffnen",
     "Open in a larger view": "In einer größeren Ansicht öffnen",
     "Optional, e.g. to Spotify or Audible": "Optional, z. B. zu Spotify oder Audible",
+    "Page %s": "Seite %s",
+    "Pages %1$s–%2$s": "Seiten %1$s–%2$s",
     "Paper book": "Gedrucktes Buch",
     "Paper books": "Gedruckte Bücher",
     "Password": "Passwort",
