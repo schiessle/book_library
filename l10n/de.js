@@ -256,6 +256,8 @@ OC.L10N.register(
     "Show book": "Buch anzeigen",
     "Show in Books": "In der Bücherei anzeigen",
     "Show in Files": "In Dateien anzeigen",
+    "Show larger cover": "Größeres Cover anzeigen",
+    "Show smaller cover": "Kleineres Cover anzeigen",
     "Size": "Größe",
     "Skip": "Überspringen",
     "Something went wrong": "Etwas ist schiefgelaufen",

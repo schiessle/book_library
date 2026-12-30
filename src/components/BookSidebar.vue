@@ -8,6 +8,8 @@
 		:name="book.title"
 		:subname="book.author || t('Unknown author')"
 		class="book-sidebar"
+		:class="{ 'book-sidebar--small-cover': smallCover }"
+		@figureClick="toggleCover"
 		@close="$emit('close')">
 		<template v-if="book.hasCover" #header>
 			<BookCover :book="book" class="book-sidebar__cover" />
@@ -356,6 +358,16 @@ const NO_SHELF = ''
 const MORE_LIMIT = 10
 const FILE_DETAILS_KEY = 'book_library.sidebar.fileDetails'
 
+/** below this window height the cover starts small, next to the title, so there is room for the tabs */
+const SHORT_WINDOW = '(max-height: 900px)'
+
+/**
+ * Whether the user made the cover small (true) or large (false) by clicking
+ * it, null until then. Kept while the app is open, also when the sidebar is
+ * closed and opened again for the next book.
+ */
+let coverChoice = null
+
 /**
  *
  */
@@ -437,10 +449,17 @@ export default {
 			pendingFinishDate: null,
 			statuses: STATUSES,
 			today: new Date(),
+			shortWindow: window.matchMedia(SHORT_WINDOW).matches,
+			coverChoice,
 		}
 	},
 
 	computed: {
+		/** the cover is shown small next to the title instead of large above it */
+		smallCover() {
+			return this.coverChoice ?? this.shortWindow
+		},
+
 		syncProviders() {
 			return connectedHighlightProviders.value
 		},
@@ -571,7 +590,53 @@ export default {
 
 	},
 
+	mounted() {
+		this.windowQuery = window.matchMedia(SHORT_WINDOW)
+		this.windowQuery.addEventListener('change', this.onWindowHeightChange)
+		this.labelCover()
+	},
+
+	beforeUnmount() {
+		this.windowQuery.removeEventListener('change', this.onWindowHeightChange)
+	},
+
+	updated() {
+		this.labelCover()
+	},
+
 	methods: {
+		toggleCover() {
+			this.coverChoice = coverChoice = !this.smallCover
+		},
+
+		/**
+		 * When the window gets much taller or smaller, the size fitting it wins over the click
+		 *
+		 * @param {MediaQueryListEvent} event the change of the window height query
+		 */
+		onWindowHeightChange(event) {
+			this.shortWindow = event.matches
+			this.coverChoice = coverChoice = null
+		},
+
+		/**
+		 * The cover is a button. NcAppSidebar renders it, so it gets its role
+		 * and label here.
+		 */
+		labelCover() {
+			this.$nextTick(() => {
+				const figure = document.querySelector('.book-sidebar .app-sidebar-header__figure')
+				if (!figure) {
+					return
+				}
+				const label = this.smallCover ? t('Show larger cover') : t('Show smaller cover')
+				figure.setAttribute('role', 'button')
+				figure.setAttribute('aria-expanded', String(!this.smallCover))
+				figure.setAttribute('aria-label', label)
+				figure.setAttribute('title', label)
+			})
+		},
+
 		toggleFileDetails() {
 			this.showFileDetails = !this.showFileDetails
 			try {
@@ -809,16 +874,66 @@ h3 + .book-details__description {
 	--book-width: 124px; /* wide enough for the status badge and the star rating side by side */
 }
 
+/*
+ * Like the avatar in Talk, the cover is either large above the title or small
+ * next to it, and a click switches between both. Cover and title share a row
+ * which wraps: while the cover grows to the full width, the title moves below
+ * it.
+ */
+.book-sidebar :deep(.app-sidebar-header--with-figure .app-sidebar-header__info) {
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+}
+
+.book-sidebar :deep(.app-sidebar-header--with-figure .app-sidebar-header__desc) {
+	/* fits next to the small cover, but not next to the large one */
+	flex: 1 1 200px;
+	min-width: 0;
+}
+
 /* the cover is shown as a book like in the lists: centered, with space around it */
-.book-sidebar :deep(.app-sidebar-header__figure) {
+.book-sidebar :deep(.app-sidebar-header--with-figure .app-sidebar-header__figure) {
 	display: flex;
 	justify-content: center;
 	box-sizing: border-box;
+	width: 100%;
 	/* taller than the default 250px so the cover is large enough to recognize */
 	height: 320px;
 	max-height: 320px;
 	padding: calc(4 * var(--default-grid-baseline)) 0 calc(2 * var(--default-grid-baseline));
 	background-image: none !important;
+	transition-property: width, height, padding;
+	transition-duration: var(--animation-slow);
+	transition-timing-function: ease-in-out;
+}
+
+.book-sidebar--small-cover :deep(.app-sidebar-header--with-figure .app-sidebar-header__figure) {
+	width: calc(18 * var(--default-grid-baseline));
+	height: calc(26 * var(--default-grid-baseline));
+	padding: calc(2 * var(--default-grid-baseline)) 0 calc(2 * var(--default-grid-baseline)) calc(2 * var(--default-grid-baseline));
+}
+
+/*
+ * Like in Talk, the menu goes to the left of the close button, on the same line.
+ * The title is centered next to the cover, so the menu is not positioned in
+ * the title (position: static), but in the same box as the close button.
+ */
+.book-sidebar--small-cover :deep(.app-sidebar-header--with-figure .app-sidebar-header__desc) {
+	position: static;
+	padding-inline-end: calc(var(--default-clickable-area) + var(--app-sidebar-close-button-offset));
+}
+
+.book-sidebar--small-cover :deep(.app-sidebar-header--with-figure .app-sidebar-header__desc .app-sidebar-header__menu) {
+	position: absolute;
+	top: var(--app-sidebar-padding);
+	inset-inline-end: var(--app-sidebar-close-button-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.book-sidebar :deep(.app-sidebar-header--with-figure .app-sidebar-header__figure) {
+		transition: none;
+	}
 }
 
 .book-sidebar__cover {

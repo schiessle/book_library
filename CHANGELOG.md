@@ -2,6 +2,12 @@
 
 All notable changes to this app are documented in this file.
 
+## Unreleased
+
+### Changes
+
+- On low screens, e.g. laptops, the sidebar shows a small cover next to the title, so there is room for the details below. Click the cover to make it large, click it again to make it small; on large screens it starts large
+
 ## 1.1.0 – 2026-12-29
 
 ### Formats and links
