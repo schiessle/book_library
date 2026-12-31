@@ -1041,7 +1041,7 @@ class LibraryService {
 					}
 					continue;
 				}
-				$folder = $file->getParent();
+				$folder = $this->parentFolder($file);
 				$books[$folder->getId()] ??= ['folder' => $folder, 'shelf' => $shelf, 'epub' => null, 'opf' => null, 'cover' => null, 'highlights' => null];
 				// the first file by name wins, the same as in findEntry()
 				$books[$folder->getId()][$kind] ??= $file;
@@ -1049,7 +1049,7 @@ class LibraryService {
 		}
 		foreach (['cover', 'highlights'] as $kind) {
 			foreach ($found[$kind] as ['file' => $file]) {
-				$folderId = $file->getParent()->getId();
+				$folderId = $this->parentFolder($file)->getId();
 				if (isset($books[$folderId])) {
 					$books[$folderId][$kind] ??= $file;
 				}
@@ -1097,11 +1097,28 @@ class LibraryService {
 	}
 
 	/**
+	 * The folder a node is in. For a node which is the root of its own mount,
+	 * e.g. a single file shared with the user, getParent() takes the parent's
+	 * id from the owner's storage: the owner's folder, with the user's path.
+	 * Look the parent up by path then.
+	 */
+	private function parentFolder(Node $node): Folder {
+		if ($node->getInternalPath() !== '') {
+			return $node->getParent();
+		}
+		$parent = $this->rootFolder->get(dirname($node->getPath()));
+		if (!$parent instanceof Folder) {
+			throw new NotFoundException('The parent of ' . $node->getPath() . ' is not a folder');
+		}
+		return $parent;
+	}
+
+	/**
 	 * Move a loose epub into its own book folder.
 	 */
 	private function wrapLooseFile(File $file): ?File {
 		try {
-			$parent = $file->getParent();
+			$parent = $this->parentFolder($file);
 			$name = pathinfo($file->getName(), PATHINFO_FILENAME);
 			$folder = $parent->newFolder($parent->getNonExistingName($this->folderName($name)));
 			$moved = $file->move($folder->getPath() . '/' . $file->getName());

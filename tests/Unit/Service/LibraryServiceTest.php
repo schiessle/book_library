@@ -43,6 +43,7 @@ class LibraryServiceTest extends TestCase {
 	private TagService&MockObject $tags;
 	private Folder&MockObject $root;
 	private IUser&MockObject $user;
+	private IRootFolder&MockObject $rootFolder;
 	private LibraryService $service;
 	private int $nextId = 100;
 	private ?Book $inserted = null;
@@ -63,6 +64,7 @@ class LibraryServiceTest extends TestCase {
 		$userFolder->method('get')->with('/books')->willReturn($this->root);
 		$rootFolder = $this->createMock(IRootFolder::class);
 		$rootFolder->method('getUserFolder')->with('alice')->willReturn($userFolder);
+		$this->rootFolder = $rootFolder;
 
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnCallback(fn (string $text, array $params = []) => vsprintf($text, $params));
@@ -111,6 +113,7 @@ class LibraryServiceTest extends TestCase {
 		$file = $this->createMock(File::class);
 		$file->method('getId')->willReturn($this->nextId++);
 		$file->method('getPath')->willReturn(self::ROOT . '/' . $relativePath);
+		$file->method('getInternalPath')->willReturn('files/books/' . $relativePath);
 		$file->method('getName')->willReturn(basename($relativePath));
 		$file->method('getMTime')->willReturn($mtime);
 		$file->method('getSize')->willReturn(1234);
@@ -361,6 +364,36 @@ class LibraryServiceTest extends TestCase {
 		$this->assertSame('/books/Shelf/Book', $result['path']);
 	}
 
+	public function testAnEpubSharedWithTheUserBelongsToTheUsersFolder(): void {
+		// a single file shared with the user is the root of its own mount:
+		// getParent() knows the user's path, but has the id of the owner's folder
+		$shared = $this->createMock(File::class);
+		$shared->method('getId')->willReturn($this->nextId++);
+		$shared->method('getPath')->willReturn(self::ROOT . '/Emma/emma.epub');
+		$shared->method('getInternalPath')->willReturn('');
+		$shared->method('getName')->willReturn('emma.epub');
+		$shared->method('getMimetype')->willReturn('application/epub+zip');
+		$shared->method('getMTime')->willReturn(1000);
+		$shared->method('getParent')->willReturn($this->folder('/owner/files/books/Emma'));
+		$folder = $this->folder(self::ROOT . '/Emma');
+		$this->rootFolder->method('get')->with(self::ROOT . '/Emma')->willReturn($folder);
+		$cover = $this->createMock(File::class);
+		$cover->method('getName')->willReturn('cover.jpg');
+		$cover->method('getPath')->willReturn(self::ROOT . '/Emma/cover.jpg');
+		$cover->method('getInternalPath')->willReturn('files/books/Emma/cover.jpg');
+		$cover->method('getParent')->willReturn($folder);
+		$this->searches[self::ROOT]['cover.'] = [$cover];
+		$this->root->method('searchByMime')->willReturn([$shared]);
+		$this->root->method('getDirectoryListing')->willReturn([$folder]);
+		$this->mapper->method('findAllForUser')->willReturn([]);
+		$this->tags->method('getTagsForFolders')->willReturn([]);
+		$this->tags->method('getAssignableTags')->willReturn([]);
+
+		$library = $this->service->getLibrary($this->user);
+
+		$this->assertSame([$folder->getId()], array_column($library['books'], 'id'));
+	}
+
 	public function testAShelfIsNotABook(): void {
 		$shelf = $this->folder(self::ROOT . '/Classics');
 		$shelf->method('searchByMime')->willReturn([$this->epub('Classics/Emma/emma.epub')]);
@@ -413,6 +446,7 @@ class LibraryServiceTest extends TestCase {
 		$file = $this->createMock(File::class);
 		$file->method('getId')->willReturn($this->nextId++);
 		$file->method('getPath')->willReturn(self::ROOT . '/' . $relativePath);
+		$file->method('getInternalPath')->willReturn('files/books/' . $relativePath);
 		$file->method('getName')->willReturn(basename($relativePath));
 		$file->method('getMimetype')->willReturn('application/oebps-package+xml');
 		$file->method('getMTime')->willReturn(1000);
@@ -668,6 +702,7 @@ class LibraryServiceTest extends TestCase {
 		$highlights = $this->createMock(File::class);
 		$highlights->method('getName')->willReturn('highlights.md');
 		$highlights->method('getPath')->willReturn(self::ROOT . '/Notes/Thinking/highlights.md');
+		$highlights->method('getInternalPath')->willReturn('files/books/Notes/Thinking/highlights.md');
 		$highlights->method('getParent')->willReturn($withHighlights->getParent());
 		$this->root->method('searchByMime')->willReturn([$withHighlights, $without]);
 		$this->searches[self::ROOT]['highlights.md'] = [$highlights];
@@ -721,6 +756,7 @@ class LibraryServiceTest extends TestCase {
 					$file = $this->createMock(File::class);
 					$file->method('getId')->willReturn($this->nextId++);
 					$file->method('getPath')->willReturn(self::ROOT . '/' . $relative);
+					$file->method('getInternalPath')->willReturn('files/books/' . $relative);
 					$file->method('getName')->willReturn(basename($relative));
 					$file->method('getMimetype')->willReturn(str_ends_with($relative, '.epub') ? 'application/epub+zip' : 'text/plain');
 					$nodes[$relative] = $file;
