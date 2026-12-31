@@ -8,6 +8,10 @@ All notable changes to this app are documented in this file.
 
 - On low screens, e.g. laptops, the sidebar shows a small cover next to the title, so there is room for the details below. Click the cover to make it large, click it again to make it small; on large screens it starts large
 
+### Fixes
+
+- An EPUB file someone shared with you in the Files app and that you put into a book folder of your library was given the id of the owner's book folder. Your cover was not shown then, and the book could get mixed up with the owner's copy, e.g. its cover and tags
+
 ## 1.1.0 – 2026-12-29
 
 ### Formats and links
