@@ -10,6 +10,7 @@ All notable changes to this app are documented in this file.
 
 ### Fixes
 
+- Moving a book with an EPUB file someone shared with you to another shelf said "Book not found", although the book was moved
 - An EPUB file someone shared with you in the Files app and that you put into a book folder of your library was given the id of the owner's book folder. Your cover was not shown then, and the book could get mixed up with the owner's copy, e.g. its cover and tags
 
 ## 1.1.0 – 2026-12-29
