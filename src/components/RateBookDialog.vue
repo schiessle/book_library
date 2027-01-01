@@ -23,6 +23,9 @@
 			<p class="rate-book__caption" aria-live="polite">
 				{{ caption }}
 			</p>
+			<p v-if="audience" class="rate-book__audience">
+				{{ t('{users} can see your rating', { users: audience }) }}
+			</p>
 		</div>
 	</NcDialog>
 </template>
@@ -32,7 +35,7 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import BookCover from './BookCover.vue'
 import StarRating from './StarRating.vue'
 import { t } from '../l10n.js'
-import { STATUS_READ } from '../status.js'
+import { ratingAudience, STATUS_READ } from '../status.js'
 import { updateReading } from '../store.js'
 
 /** time to show the chosen stars before the dialog closes */
@@ -66,6 +69,11 @@ export default {
 	},
 
 	computed: {
+		/** who sees the rating, empty if nobody */
+		audience() {
+			return ratingAudience(this.book)
+		},
+
 		caption() {
 			const captions = [
 				'',
@@ -153,5 +161,11 @@ export default {
 	min-height: 1.5em;
 	margin: 0;
 	color: var(--color-text-maxcontrast);
+}
+
+.rate-book__audience {
+	margin: 0;
+	color: var(--color-text-maxcontrast);
+	font-size: var(--font-size-small, 13px);
 }
 </style>

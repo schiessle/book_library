@@ -34,3 +34,12 @@ export const statusInfo = (value) => STATUSES.find((status) => status.value === 
  * @return {number|null} 1-5 or null
  */
 export const visibleRating = (book) => book.status === STATUS_READ && book.rating ? book.rating : null
+
+/**
+ * Who sees the user's rating of a book: the users they shared it with,
+ * or the owner of a book shared with them, also after the share ended
+ *
+ * @param {object} book the book
+ * @return {string} their names, empty if nobody
+ */
+export const ratingAudience = (book) => (book.sharedRatings ?? []).map((other) => other.displayName).join(', ')

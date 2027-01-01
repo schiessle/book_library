@@ -40,7 +40,7 @@ class BookShareMapper extends QBMapper {
 
 	/**
 	 * The books shared with the user, also those which couldn't be put
-	 * into their library
+	 * into their library. Only shares which didn't end.
 	 *
 	 * @return list<BookShare>
 	 */
@@ -48,7 +48,8 @@ class BookShareMapper extends QBMapper {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')
 			->from($this->getTableName())
-			->where($qb->expr()->eq('recipient_id', $qb->createNamedParameter($recipientId)));
+			->where($qb->expr()->eq('recipient_id', $qb->createNamedParameter($recipientId)))
+			->andWhere($qb->expr()->isNull('ended_at'));
 		return $this->findEntities($qb);
 	}
 
@@ -64,7 +65,7 @@ class BookShareMapper extends QBMapper {
 	}
 
 	/**
-	 * The books the user shared
+	 * The books the user shares, only shares which didn't end
 	 *
 	 * @return list<BookShare>
 	 */
@@ -72,8 +73,48 @@ class BookShareMapper extends QBMapper {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('*')
 			->from($this->getTableName())
-			->where($qb->expr()->eq('owner_id', $qb->createNamedParameter($ownerId)));
+			->where($qb->expr()->eq('owner_id', $qb->createNamedParameter($ownerId)))
+			->andWhere($qb->expr()->isNull('ended_at'));
 		return $this->findEntities($qb);
+	}
+
+	/**
+	 * The books which connect the user with another user: the books the
+	 * user shared and the books shared with them which are in their
+	 * library, also those whose share ended
+	 *
+	 * @return list<BookShare>
+	 */
+	public function findConnections(string $userId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->getTableName())
+			->where($qb->expr()->orX(
+				$qb->expr()->eq('owner_id', $qb->createNamedParameter($userId)),
+				$qb->expr()->eq('recipient_id', $qb->createNamedParameter($userId)),
+			))
+			->andWhere($qb->expr()->isNotNull('recipient_folder_id'));
+		return $this->findEntities($qb);
+	}
+
+	/**
+	 * Forget the ended shares of books the user removed from their library
+	 *
+	 * @param int[] $folderIds the user's removed books
+	 */
+	public function deleteEndedForBooks(string $userId, array $folderIds): void {
+		foreach (array_chunk(array_values($folderIds), 1000) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$ids = $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY);
+			$user = $qb->createNamedParameter($userId);
+			$qb->delete($this->getTableName())
+				->where($qb->expr()->isNotNull('ended_at'))
+				->andWhere($qb->expr()->orX(
+					$qb->expr()->andX($qb->expr()->eq('owner_id', $user), $qb->expr()->in('owner_folder_id', $ids)),
+					$qb->expr()->andX($qb->expr()->eq('recipient_id', $user), $qb->expr()->in('recipient_folder_id', $ids)),
+				));
+			$qb->executeStatement();
+		}
 	}
 
 	public function existsForShare(int $shareId): bool {

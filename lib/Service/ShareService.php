@@ -168,8 +168,8 @@ class ShareService {
 
 	/**
 	 * Put the books shared with the user which are not in their library
-	 * yet into it, and forget the books whose share is gone without an
-	 * event, e.g. when the owner emptied the trash bin with the file
+	 * yet into it, and end the shares which are gone without an event,
+	 * e.g. when the owner emptied the trash bin with the file
 	 */
 	public function receivePending(IUser $recipient): void {
 		$links = $this->mapper->findAllReceived($recipient->getUID());
@@ -177,7 +177,7 @@ class ShareService {
 		$shareIds = array_map(fn (IShare $share) => (int)$share->getId(), $shares);
 		foreach ($links as $link) {
 			if (!in_array($link->getShareId(), $shareIds, true)) {
-				$this->mapper->delete($link);
+				$this->end($link);
 			}
 		}
 		foreach ($this->pendingShares($links, $shares) as $share) {
@@ -289,10 +289,26 @@ class ShareService {
 		} catch (DoesNotExistException) {
 			return; // not a book shared from the library
 		}
-		$this->mapper->delete($link);
+		if ($link->getEndedAt() !== null) {
+			return;
+		}
+		$this->end($link);
 		if ($byOwner && $link->getDeletedAt() === null && !$this->deletions->isBeingDeleted($shareId)) {
 			$this->notifications->shareEnded($link, basename($share->getTarget()));
 		}
+	}
+
+	/**
+	 * The two books stay connected, so both users still see each other's
+	 * rating. Forgotten if the book never got into the recipient's library.
+	 */
+	private function end(BookShare $link): void {
+		if ($link->getRecipientFolderId() === null) {
+			$this->mapper->delete($link);
+			return;
+		}
+		$link->setEndedAt(time());
+		$this->mapper->update($link);
 	}
 
 	/**

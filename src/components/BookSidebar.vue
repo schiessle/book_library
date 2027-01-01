@@ -157,15 +157,30 @@
 					</template>
 				</div>
 
-				<div v-if="isRead" class="book-details__rating">
-					<span class="book-details__rating-label">{{ t('Your rating') }}</span>
+				<div v-if="isRead || ratingAudience" class="book-details__rating">
+					<NcButton
+						v-if="ratingAudience"
+						class="book-details__rating-toggle"
+						variant="tertiary"
+						:aria-expanded="showSharedRatings ? 'true' : 'false'"
+						aria-controls="book-details-shared-ratings"
+						:title="showSharedRatings ? t('Hide the ratings of others') : t('Show the ratings of others')"
+						@click="showSharedRatings = !showSharedRatings">
+						<template #icon>
+							<ChevronDownIcon v-if="showSharedRatings" :size="20" />
+							<ChevronRightIcon v-else :size="20" />
+						</template>
+						{{ isRead ? t('Your rating') : t('Ratings') }}
+					</NcButton>
+					<span v-else class="book-details__rating-label">{{ t('Your rating') }}</span>
 					<StarRating
+						v-if="isRead"
 						:modelValue="book.rating"
 						:size="24"
 						:label="t('Your rating')"
 						@update:modelValue="rating => onRatingChange(rating)" />
 					<NcButton
-						v-if="book.rating"
+						v-if="isRead && book.rating"
 						variant="tertiary"
 						:aria-label="t('Remove rating')"
 						:title="t('Remove rating')"
@@ -174,6 +189,12 @@
 							<CloseIcon :size="20" />
 						</template>
 					</NcButton>
+				</div>
+				<div v-if="ratingAudience" v-show="showSharedRatings" id="book-details-shared-ratings">
+					<SharedRatingList :ratings="book.sharedRatings" />
+					<p v-if="isRead" class="book-details__hint book-details__rating-audience">
+						{{ t('{users} can see your rating', { users: ratingAudience }) }}
+					</p>
 				</div>
 
 				<NcButton
@@ -387,12 +408,13 @@ import BookGrid from './BookGrid.vue'
 import BookNotes from './BookNotes.vue'
 import RemoteBookDialog from './RemoteBookDialog.vue'
 import ShareBookDialog from './ShareBookDialog.vue'
+import SharedRatingList from './SharedRatingList.vue'
 import StarRating from './StarRating.vue'
 import { authorKey } from '../authors.js'
 import { t } from '../l10n.js'
 import { languageName } from '../languages.js'
 import { downloadUrl, filesAppUrl } from '../services/api.js'
-import { STATUS_READ, STATUS_UNREAD, STATUSES, statusInfo } from '../status.js'
+import { ratingAudience, STATUS_READ, STATUS_UNREAD, STATUSES, statusInfo } from '../status.js'
 import { addEpub, authorsByKey, connectedHighlightProviders, deleteBook, markHighlights, reloadBook, sendToEreader, state, syncHighlights, updateBook, updateReading, upNextBooks } from '../store.js'
 
 const NO_SHELF = ''
@@ -462,6 +484,7 @@ export default {
 		SendOutlineIcon,
 		ShareBookDialog,
 		ShareVariantOutlineIcon,
+		SharedRatingList,
 		StarRating,
 		SyncIcon,
 	},
@@ -489,6 +512,8 @@ export default {
 			/** the user has to choose the book in a highlight service: provider and candidates */
 			remoteChoice: null,
 			showFileDetails: loadFileDetailsOpen(),
+			/** the ratings of the users the book is shared with, collapsed at first */
+			showSharedRatings: false,
 			editingFinishDate: false,
 			/** the date being entered, only saved when confirmed: typing passes through other valid dates */
 			pendingFinishDate: null,
@@ -524,6 +549,11 @@ export default {
 				return t('The folder "{folder}" with your notes and all other files in it will be moved to the trash bin. The EPUB file {user} shared with you is removed from your files, {user} keeps it.', { folder: this.book.folderName, user: this.book.sharedBy.displayName })
 			}
 			return t('The folder "{folder}" including the book, its notes and all other files in it will be moved to the trash bin.', { folder: this.book.folderName })
+		},
+
+		/** who sees the user's rating, empty if nobody */
+		ratingAudience() {
+			return ratingAudience(this.book)
 		},
 
 		isRead() {
@@ -640,6 +670,7 @@ export default {
 			this.editingFinishDate = false
 			this.addingHighlights = false
 			this.remoteChoice = null
+			this.showSharedRatings = false
 			if (this.activeTab === 'highlights' && !this.book.hasHighlights) {
 				this.activeTab = 'details'
 			}
@@ -889,6 +920,17 @@ export default {
 	margin-top: calc(-1 * var(--default-grid-baseline));
 	color: var(--color-text-maxcontrast);
 	text-align: center;
+}
+
+/* under the ratings of others, aligned with them */
+.book-details__rating-audience {
+	margin-top: 0;
+	text-align: start;
+}
+
+/* opens the ratings of others, like "File details" */
+.book-details__rating-toggle {
+	margin-inline: calc(-1 * var(--default-grid-baseline)) auto;
 }
 
 .book-details__publication {

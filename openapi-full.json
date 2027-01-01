@@ -67,7 +67,8 @@
                     "hasHighlights",
                     "tags",
                     "sharedBy",
-                    "sharedWith"
+                    "sharedWith",
+                    "sharedRatings"
                 ],
                 "properties": {
                     "id": {
@@ -215,6 +216,12 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/BookShare"
+                        }
+                    },
+                    "sharedRatings": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SharedRating"
                         }
                     }
                 }
@@ -654,6 +661,27 @@
                         "items": {
                             "type": "string"
                         }
+                    }
+                }
+            },
+            "SharedRating": {
+                "type": "object",
+                "required": [
+                    "userId",
+                    "displayName",
+                    "rating"
+                ],
+                "properties": {
+                    "userId": {
+                        "type": "string"
+                    },
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "rating": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
                     }
                 }
             },

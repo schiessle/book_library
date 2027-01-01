@@ -298,10 +298,11 @@ class ShareServiceTest extends TestCase {
 		$this->assertSame([], $this->links);
 	}
 
-	private function link(?int $deletedAt = null): BookShare {
+	private function link(?int $deletedAt = null, ?int $recipientFolderId = 77): BookShare {
 		$link = new BookShare();
 		$link->setShareId(5);
 		$link->setRecipientId('bob');
+		$link->setRecipientFolderId($recipientFolderId);
 		$link->setDeletedAt($deletedAt);
 		return $link;
 	}
@@ -309,15 +310,45 @@ class ShareServiceTest extends TestCase {
 	public function testTheRecipientIsToldWhenTheOwnerStopsSharing(): void {
 		$link = $this->link();
 		$this->mapper->method('findByShareId')->with(5)->willReturn($link);
-		$this->mapper->expects($this->once())->method('delete')->with($link);
 		$this->notifications->expects($this->once())->method('shareEnded')->with($link, 'emma.epub');
 
 		$this->service->ended($this->share(), true);
 	}
 
+	public function testTheBooksStayConnectedWhenTheShareEnds(): void {
+		// for the ratings
+		$link = $this->link();
+		$this->mapper->method('findByShareId')->willReturn($link);
+		$this->mapper->expects($this->never())->method('delete');
+		$this->mapper->expects($this->once())->method('update')->with($link);
+
+		$this->service->ended($this->share(), true);
+		$this->assertNotNull($link->getEndedAt());
+	}
+
+	public function testABookWhichNeverGotIntoTheLibraryIsForgottenWhenTheShareEnds(): void {
+		$link = $this->link(null, null);
+		$this->mapper->method('findByShareId')->willReturn($link);
+		$this->mapper->expects($this->once())->method('delete')->with($link);
+		$this->mapper->expects($this->never())->method('update');
+
+		$this->service->ended($this->share(), true);
+	}
+
+	public function testAShareWhichAlreadyEndedIsLeftAlone(): void {
+		$link = $this->link();
+		$link->setEndedAt(1000);
+		$this->mapper->method('findByShareId')->willReturn($link);
+		$this->mapper->expects($this->never())->method('update');
+		$this->notifications->expects($this->never())->method('shareEnded');
+
+		$this->service->ended($this->share(), true);
+		$this->assertSame(1000, $link->getEndedAt());
+	}
+
 	public function testTheRecipientIsNotToldWhenTheyRemovedTheBook(): void {
 		$this->mapper->method('findByShareId')->willReturn($this->link());
-		$this->mapper->expects($this->once())->method('delete');
+		$this->mapper->expects($this->once())->method('update');
 		$this->notifications->expects($this->never())->method('shareEnded');
 
 		$this->service->ended($this->share(), false);
@@ -342,17 +373,21 @@ class ShareServiceTest extends TestCase {
 	public function testSharesOfOtherFilesAreIgnoredWhenTheyEnd(): void {
 		$this->mapper->method('findByShareId')->willThrowException(new DoesNotExistException(''));
 		$this->mapper->expects($this->never())->method('delete');
+		$this->mapper->expects($this->never())->method('update');
 		$this->notifications->expects($this->never())->method('shareEnded');
 
 		$this->service->ended($this->share(5, null), true);
 	}
 
-	public function testBooksWhoseShareIsGoneAreForgotten(): void {
+	public function testSharesWhichAreGoneEnd(): void {
+		// e.g. the owner emptied the trash bin, no event for it
 		$gone = $this->link(1000);
 		$this->mapper->method('findAllReceived')->willReturn([$gone]);
 		$this->shareManager->method('getSharedWith')->willReturn([]);
-		$this->mapper->expects($this->once())->method('delete')->with($gone);
+		$this->mapper->expects($this->once())->method('update')->with($gone);
+		$this->notifications->expects($this->never())->method('shareEnded');
 
 		$this->service->receivePending($this->bob);
+		$this->assertNotNull($gone->getEndedAt());
 	}
 }

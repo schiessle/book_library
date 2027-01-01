@@ -6,12 +6,13 @@ All notable changes to this app are documented in this file.
 
 ### Sharing books
 
-- Share a book with other users: "Share" in the menu of the sidebar. The EPUB file is shared read-only, as a normal Nextcloud share, so it also shows up in the Files app. Your notes, highlights, reading status and rating stay private. The dialog lists who you shared the book with, and whether they accepted it yet, and lets you stop sharing it
+- Share a book with other users: "Share" in the menu of the sidebar. The EPUB file is shared read-only, as a normal Nextcloud share, so it also shows up in the Files app. Your notes, highlights and reading status stay private, only the rating is shown to each other. The dialog lists who you shared the book with, and whether they accepted it yet, and lets you stop sharing it
 - A book shared with you goes into your library, not on a shelf, with the title, authors, cover and the other details of the owner's book, written to its `metadata.opf` and cover image. When the owner stops sharing it, the book stays in your library, without the EPUB file. If you have the book already without EPUB file, e.g. as paper book, the EPUB file is added to it. The sidebar says who shared the book with you
 - If you have to accept shares, the book arrives when you accept it. If your library is in a shared folder, Nextcloud doesn't allow the shared EPUB file in there, and it stays where Nextcloud put it in your files
 - Deleting a book someone shared with you removes the EPUB file from your files, the owner keeps it
 - You get a notification when the owner stops sharing a book with you, or deletes it: from then on the EPUB file is gone, the book stays in your library. Restoring the book from the trash bin shares it again, without another notification. You are also notified when a book shared with you could not be added to your library
 - "Shared with you" and "Shared by you" in the navigation list the shared books by person. The books show a share symbol on their cover, and the sidebar of a book you shared says who you shared it with; click it to change the shares
+- You and the people you shared a book with see each other's rating in the sidebar of the book (click the arrow next to "Your rating"), also after you stopped sharing it, as long as both have the book. If you shared a book with several people, they see only your rating, not each other's. The rating is shown once the book is read. The rating dialog and the sidebar say who can see your rating
 
 ### Changes
 
