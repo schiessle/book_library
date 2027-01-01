@@ -11,6 +11,7 @@
 			{{ t('The people you share the book with get the EPUB file in their library, read-only. Your notes, highlights and reading status stay private.') }}
 		</p>
 		<NcSelectUsers
+			ref="search"
 			:modelValue="null"
 			:options="options"
 			:inputLabel="t('Share with')"
@@ -24,27 +25,26 @@
 			{{ t('Loading …') }}
 		</p>
 		<ul v-else-if="shares.length > 0" class="share-book__list" :aria-label="t('Shared with')">
-			<NcListItem
-				v-for="share in shares"
-				:key="share.id"
-				:name="share.displayName"
-				:details="share.accepted ? '' : t('Not accepted yet')"
-				compact>
-				<template #icon>
-					<NcAvatar :user="share.userId" :displayName="share.displayName" :size="32" />
-				</template>
-				<template #actions>
-					<NcActionButton :disabled="removing === share.id" @click="remove(share)">
-						<template #icon>
-							<CloseIcon :size="20" />
-						</template>
-						{{ t('Stop sharing') }}
-					</NcActionButton>
-				</template>
-			</NcListItem>
+			<li v-for="share in shares" :key="share.id" class="share-book__share">
+				<NcAvatar :user="share.userId" :displayName="share.displayName" :size="32" />
+				<span class="share-book__name">
+					{{ share.displayName }}
+					<span v-if="!share.accepted" class="share-book__details">{{ t('Not accepted yet') }}</span>
+				</span>
+				<NcButton
+					variant="tertiary"
+					:aria-label="t('Stop sharing with {user}', { user: share.displayName })"
+					:title="t('Stop sharing with {user}', { user: share.displayName })"
+					:disabled="removing === share.id"
+					@click="remove(share)">
+					<template #icon>
+						<CloseIcon :size="20" />
+					</template>
+				</NcButton>
+			</li>
 		</ul>
 		<p v-else class="share-book__hint">
-			{{ t('You have not shared this book yet.') }}
+			{{ t('This book is not shared with anyone.') }}
 		</p>
 
 		<template #actions>
@@ -57,11 +57,9 @@
 
 <script>
 import { showError, showSuccess } from '@nextcloud/dialogs'
-import NcActionButton from '@nextcloud/vue/components/NcActionButton'
 import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
-import NcListItem from '@nextcloud/vue/components/NcListItem'
 import NcSelectUsers from '@nextcloud/vue/components/NcSelectUsers'
 import CloseIcon from 'vue-material-design-icons/Close.vue'
 import { t } from '../l10n.js'
@@ -77,11 +75,9 @@ export default {
 
 	components: {
 		CloseIcon,
-		NcActionButton,
 		NcAvatar,
 		NcButton,
 		NcDialog,
-		NcListItem,
 		NcSelectUsers,
 	},
 
@@ -188,6 +184,8 @@ export default {
 				await api.unshareBook(this.book.id, share.id)
 				this.shares = this.shares.filter((s) => s.id !== share.id)
 				this.$emit('changed')
+				// the button is gone, keep the focus in the dialog
+				this.$nextTick(() => this.$refs.search?.$el.querySelector('input')?.focus())
 				showSuccess(t('Stopped sharing \u201c{title}\u201d with {user}. The book stays in their library, without the EPUB file.', { title: this.book.title, user: share.displayName }))
 			} catch (error) {
 				showError(api.errorMessage(error, t('Could not stop sharing the book')))
@@ -207,5 +205,23 @@ export default {
 
 .share-book__list {
 	margin-top: calc(2 * var(--default-grid-baseline));
+}
+
+.share-book__share {
+	display: flex;
+	align-items: center;
+	gap: calc(2 * var(--default-grid-baseline));
+	padding: var(--default-grid-baseline) 0;
+}
+
+.share-book__name {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.share-book__details {
+	color: var(--color-text-maxcontrast);
 }
 </style>

@@ -855,20 +855,25 @@ class LibraryService {
 
 	/**
 	 * The user's book without EPUB file which is the same book, null if
-	 * there is none
+	 * there is none. Whether it has an EPUB file is checked in its folder:
+	 * the index may not know yet, e.g. that the EPUB of an earlier share
+	 * is gone.
 	 */
 	private function findBookWithoutEpub(IUser $user, Folder $root, BookMetadata $meta): ?BookEntry {
-		$books = array_filter($this->mapper->findAllForUser($user->getUID()), fn (Book $book) => $book->getFileId() === null);
-		$duplicate = $this->comparer->findDuplicate($meta, $books);
-		if ($duplicate === null) {
-			return null;
+		foreach ($this->mapper->findAllForUser($user->getUID()) as $book) {
+			if ($this->comparer->findDuplicate($meta, [$book]) === null) {
+				continue;
+			}
+			try {
+				$entry = $this->findEntry($root, $book->getFolderId());
+			} catch (LibraryException) {
+				continue; // removed from the library meanwhile
+			}
+			if ($entry->epub === null) {
+				return $entry;
+			}
 		}
-		try {
-			$entry = $this->findEntry($root, $duplicate->getFolderId());
-		} catch (LibraryException) {
-			return null; // removed from the library meanwhile
-		}
-		return $entry->epub === null ? $entry : null;
+		return null;
 	}
 
 	/**

@@ -52,6 +52,8 @@ class LibraryServiceTest extends TestCase {
 	private IRootFolder&MockObject $rootFolder;
 	private LibraryService $service;
 	private int $nextId = 100;
+	/** @var array<string, Folder> home folders by user id */
+	private array $userFolders = [];
 	private ?Book $inserted = null;
 	/** @var array<string, array<string, list<File>>> results of Folder::search() by folder path and query */
 	private array $searches = [];
@@ -69,7 +71,8 @@ class LibraryServiceTest extends TestCase {
 		$userFolder = $this->createMock(Folder::class);
 		$userFolder->method('get')->with('/books')->willReturn($this->root);
 		$rootFolder = $this->createMock(IRootFolder::class);
-		$rootFolder->method('getUserFolder')->with('alice')->willReturn($userFolder);
+		$this->userFolders['alice'] = $userFolder;
+		$rootFolder->method('getUserFolder')->willReturnCallback(fn (string $uid) => $this->userFolders[$uid] ?? throw new NotFoundException($uid));
 		$this->rootFolder = $rootFolder;
 
 		$l10n = $this->createMock(IL10N::class);
@@ -445,6 +448,61 @@ class LibraryServiceTest extends TestCase {
 		$this->shareLookup->expects($this->never())->method('ofFile');
 
 		$this->assertSame([], $this->service->getBook($this->user, $book->getFolderId())['sharedWith']);
+	}
+
+	private function opfFor(string $title, string $author): string {
+		$meta = new BookMetadata();
+		$meta->title = $title;
+		$meta->authors = [['name' => $author, 'sortName' => null]];
+		return (new OpfWriter())->write(null, $meta);
+	}
+
+	public function testASharedEpubIsAddedToTheSameBookWithoutEpub(): void {
+		// bob's book, shared with alice
+		$owner = $this->createMock(IUser::class);
+		$owner->method('getUID')->willReturn('bob');
+		$bobRoot = $this->folder('/bob/files/books');
+		$bobHome = $this->createMock(Folder::class);
+		$bobHome->method('get')->with('/books')->willReturn($bobRoot);
+		$this->userFolders['bob'] = $bobHome;
+		$bobBook = $this->folder('/bob/files/books/Emma');
+		$bobOpf = $this->createMock(File::class);
+		$bobOpf->method('getName')->willReturn('metadata.opf');
+		$bobOpf->method('getContent')->willReturn($this->opfFor('Emma', 'Jane Austen'));
+		$bobOpf->method('getSize')->willReturn(500);
+		$bobBook->method('getDirectoryListing')->willReturn([$bobOpf]);
+		$bobBook->method('searchByMime')->willReturn([]);
+		$bobRoot->method('getFirstNodeById')->willReturn($bobBook);
+
+		// alice has it from an earlier share: the index still knows the EPUB, the folder has none any more
+		$folder = $this->folder(self::ROOT . '/Emma');
+		$folder->method('getNonExistingName')->willReturnArgument(0);
+		$opf = $this->opf('Emma/metadata.opf', $this->opfFor('Emma', 'Jane Austen'));
+		$folder->method('getDirectoryListing')->willReturn([$opf]);
+		$folder->method('searchByMime')->willReturn([]);
+		$this->root->method('getFirstNodeById')->with($folder->getId())->willReturn($folder);
+		$book = new Book();
+		$book->setId(1);
+		$book->setUserId('alice');
+		$book->setFolderId($folder->getId());
+		$book->setFileId(55);
+		$book->setTitle('Emma');
+		$book->setAuthorList([['name' => 'Jane Austen', 'sortName' => null]]);
+		$this->mapper->method('findAllForUser')->willReturn([$folder->getId() => $book]);
+		$this->mapper->method('findByFolderId')->willReturn($book);
+		$this->shares->method('findReceived')->willReturn([]);
+		$this->tags->method('getTagsForFolders')->willReturn([]);
+
+		$received = $this->createMock(File::class);
+		$received->method('getName')->willReturn('emma.epub');
+		$received->expects($this->once())->method('move')
+			->with(self::ROOT . '/Emma/emma.epub')
+			->willReturn($this->createMock(File::class));
+		$this->root->expects($this->never())->method('newFolder');
+
+		$id = $this->service->receiveSharedBook($owner, 7, $this->user, $received);
+
+		$this->assertSame($folder->getId(), $id);
 	}
 
 	public function testAShelfIsNotABook(): void {
