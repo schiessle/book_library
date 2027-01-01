@@ -299,10 +299,12 @@ OC.L10N.register(
     "Tag names must not be empty": "Schlagworte dürfen nicht leer sein",
     "Tags": "Schlagworte",
     "The EPUB file is in the book folder": "Die EPUB-Datei liegt im Buchordner",
+    "The EPUB file is in your files. This happens for example if your library is in a shared folder.": "Die EPUB-Datei liegt in Ihren Dateien. Das passiert zum Beispiel, wenn Ihre Bücherei in einem geteilten Ordner liegt.",
     "The EPUB file is too large to send by email, the limit is %d MB": "Die EPUB-Datei ist zu groß für den Versand per E-Mail, die Grenze liegt bei %d MB",
     "The PocketBook cloud got too many requests, please try again later": "Die PocketBook Cloud hat zu viele Anfragen erhalten, bitte versuchen Sie es später noch einmal",
     "The PocketBook cloud is not available, please try again later": "Die PocketBook Cloud ist nicht erreichbar, bitte versuchen Sie es später noch einmal",
     "The PocketBook cloud refused the request, please connect your account again in the settings": "Die PocketBook Cloud hat die Anfrage abgelehnt, bitte verbinden Sie Ihr Konto in den Einstellungen neu",
+    "The book stays in your library, without the EPUB file.": "Das Buch bleibt in Ihrer Bücherei, ohne die EPUB-Datei.",
     "The book was not found in your account": "Das Buch wurde in Ihrem Konto nicht gefunden",
     "The books are sent from {sender}. Add this address to the approved senders of your e-reader, otherwise it ignores the mails.": "Die Bücher werden von {sender} gesendet. Fügen Sie diese Adresse zu den zugelassenen Absendern Ihres E-Readers hinzu, sonst ignoriert er die E-Mails.",
     "The email address of your PocketBook cloud account": "Die E-Mail-Adresse Ihres PocketBook-Cloud-Kontos",
@@ -374,6 +376,8 @@ OC.L10N.register(
     "e.g. {year}": "z. B. {year}",
     "{email} via {sender}": "{email} über {sender}",
     "{service} has no highlights of \"{title}\"": "In {service} gibt es keine Markierungen zu „{title}“",
+    "{user} shared {book} with you, but it could not be added to your library": "{user} hat {book} mit Ihnen geteilt, aber es konnte nicht zu Ihrer Bücherei hinzugefügt werden",
+    "{user} stopped sharing {book} with you": "{user} teilt {book} nicht mehr mit Ihnen",
     "_%n EPUB file is not in a book folder yet_::_%n EPUB files are not in a book folder yet_": [
         "%n EPUB-Datei liegt noch nicht in einem Buchordner",
         "%n EPUB-Dateien liegen noch nicht in einem Buchordner"

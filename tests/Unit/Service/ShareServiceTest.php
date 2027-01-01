@@ -14,9 +14,12 @@ use OCA\BookLibrary\Db\BookShare;
 use OCA\BookLibrary\Db\BookShareMapper;
 use OCA\BookLibrary\Service\LibraryException;
 use OCA\BookLibrary\Service\LibraryService;
+use OCA\BookLibrary\Service\SharedBookDeletions;
 use OCA\BookLibrary\Service\ShareLookup;
+use OCA\BookLibrary\Service\ShareNotifications;
 use OCA\BookLibrary\Service\ShareService;
 use OCP\App\IAppManager;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\BackgroundJob\IJobList;
 use OCP\Constants;
 use OCP\Files\File;
@@ -46,6 +49,8 @@ class ShareServiceTest extends TestCase {
 	private IAppManager&MockObject $appManager;
 	private IJobList&MockObject $jobList;
 	private ILockingProvider&MockObject $locking;
+	private ShareNotifications&MockObject $notifications;
+	private SharedBookDeletions&MockObject $deletions;
 	private ShareService $service;
 	private IUser $alice;
 	private IUser $bob;
@@ -75,9 +80,13 @@ class ShareServiceTest extends TestCase {
 		$this->appManager->method('isEnabledForUser')->willReturnCallback(fn () => $this->appEnabled);
 		$this->jobList = $this->createMock(IJobList::class);
 		$this->locking = $this->createMock(ILockingProvider::class);
+		$this->notifications = $this->createMock(ShareNotifications::class);
+		$this->deletions = $this->createMock(SharedBookDeletions::class);
 		$this->service = new ShareService(
 			$this->library,
 			new ShareLookup($this->shareManager, $userManager),
+			$this->notifications,
+			$this->deletions,
 			$this->shareManager,
 			$this->mapper,
 			$this->rootFolder,
@@ -255,6 +264,7 @@ class ShareServiceTest extends TestCase {
 		$userFolder->method('get')->willReturn($this->createMock(File::class));
 		$this->rootFolder->method('getUserFolder')->willReturn($userFolder);
 		$this->library->method('receiveSharedBook')->willThrowException(new LibraryException('Moving a storage into a shared folder is not allowed'));
+		$this->notifications->expects($this->once())->method('notReceived')->with($this->isInstanceOf(BookShare::class), 'emma.epub');
 
 		$this->service->receivePending($this->bob);
 
@@ -288,9 +298,61 @@ class ShareServiceTest extends TestCase {
 		$this->assertSame([], $this->links);
 	}
 
-	public function testTheLinkIsRemovedWhenTheShareEnds(): void {
-		$this->mapper->expects($this->once())->method('deleteByShareId')->with(5);
+	private function link(?int $deletedAt = null): BookShare {
+		$link = new BookShare();
+		$link->setShareId(5);
+		$link->setRecipientId('bob');
+		$link->setDeletedAt($deletedAt);
+		return $link;
+	}
 
-		$this->service->ended($this->share());
+	public function testTheRecipientIsToldWhenTheOwnerStopsSharing(): void {
+		$link = $this->link();
+		$this->mapper->method('findByShareId')->with(5)->willReturn($link);
+		$this->mapper->expects($this->once())->method('delete')->with($link);
+		$this->notifications->expects($this->once())->method('shareEnded')->with($link, 'emma.epub');
+
+		$this->service->ended($this->share(), true);
+	}
+
+	public function testTheRecipientIsNotToldWhenTheyRemovedTheBook(): void {
+		$this->mapper->method('findByShareId')->willReturn($this->link());
+		$this->mapper->expects($this->once())->method('delete');
+		$this->notifications->expects($this->never())->method('shareEnded');
+
+		$this->service->ended($this->share(), false);
+	}
+
+	public function testTheRecipientIsToldOnlyOnceAboutADeletedBook(): void {
+		// told when the owner deleted it, the share ends when the trash bin is emptied
+		$this->mapper->method('findByShareId')->willReturn($this->link(1000));
+		$this->notifications->expects($this->never())->method('shareEnded');
+
+		$this->service->ended($this->share(), true);
+	}
+
+	public function testTheShareOfABookBeingDeletedEndsWithoutTellingTwice(): void {
+		$this->mapper->method('findByShareId')->willReturn($this->link());
+		$this->deletions->method('isBeingDeleted')->with(5)->willReturn(true);
+		$this->notifications->expects($this->never())->method('shareEnded');
+
+		$this->service->ended($this->share(), true);
+	}
+
+	public function testSharesOfOtherFilesAreIgnoredWhenTheyEnd(): void {
+		$this->mapper->method('findByShareId')->willThrowException(new DoesNotExistException(''));
+		$this->mapper->expects($this->never())->method('delete');
+		$this->notifications->expects($this->never())->method('shareEnded');
+
+		$this->service->ended($this->share(5, null), true);
+	}
+
+	public function testBooksWhoseShareIsGoneAreForgotten(): void {
+		$gone = $this->link(1000);
+		$this->mapper->method('findAllReceived')->willReturn([$gone]);
+		$this->shareManager->method('getSharedWith')->willReturn([]);
+		$this->mapper->expects($this->once())->method('delete')->with($gone);
+
+		$this->service->receivePending($this->bob);
 	}
 }

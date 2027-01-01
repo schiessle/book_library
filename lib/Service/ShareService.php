@@ -15,6 +15,7 @@ use OCA\BookLibrary\Db\BookShare;
 use OCA\BookLibrary\Db\BookShareMapper;
 use OCA\BookLibrary\ResponseDefinitions;
 use OCP\App\IAppManager;
+use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\BackgroundJob\IJobList;
 use OCP\Constants;
 use OCP\Files\File;
@@ -50,6 +51,8 @@ class ShareService {
 	public function __construct(
 		private LibraryService $library,
 		private ShareLookup $lookup,
+		private ShareNotifications $notifications,
+		private SharedBookDeletions $deletions,
 		private IShareManager $shareManager,
 		private BookShareMapper $mapper,
 		private IRootFolder $rootFolder,
@@ -160,33 +163,47 @@ class ShareService {
 	 * library, see receivePending()
 	 */
 	public function countPending(IUser $recipient): int {
-		return count($this->pendingShares($recipient));
+		return count($this->pendingShares($this->mapper->findAllReceived($recipient->getUID()), $this->receivedShares($recipient)));
 	}
 
 	/**
 	 * Put the books shared with the user which are not in their library
-	 * yet into it
+	 * yet into it, and forget the books whose share is gone without an
+	 * event, e.g. when the owner emptied the trash bin with the file
 	 */
 	public function receivePending(IUser $recipient): void {
-		foreach ($this->pendingShares($recipient) as $share) {
+		$links = $this->mapper->findAllReceived($recipient->getUID());
+		$shares = $this->receivedShares($recipient);
+		$shareIds = array_map(fn (IShare $share) => (int)$share->getId(), $shares);
+		foreach ($links as $link) {
+			if (!in_array($link->getShareId(), $shareIds, true)) {
+				$this->mapper->delete($link);
+			}
+		}
+		foreach ($this->pendingShares($links, $shares) as $share) {
 			$this->receive($share);
 		}
 	}
 
 	/**
+	 * The user shares the user received, only those whose file still exists
+	 *
 	 * @return list<IShare>
 	 */
-	private function pendingShares(IUser $recipient): array {
-		$known = array_map(fn (BookShare $link) => $link->getShareId(), $this->mapper->findAllReceived($recipient->getUID()));
-		$pending = [];
-		foreach ($this->shareManager->getSharedWith($recipient->getUID(), IShare::TYPE_USER, null, -1) as $share) {
-			if ($share->getStatus() === IShare::STATUS_ACCEPTED
-				&& $this->ownerBookId($share) !== null
-				&& !in_array((int)$share->getId(), $known, true)) {
-				$pending[] = $share;
-			}
-		}
-		return $pending;
+	private function receivedShares(IUser $recipient): array {
+		return array_values($this->shareManager->getSharedWith($recipient->getUID(), IShare::TYPE_USER, null, -1));
+	}
+
+	/**
+	 * @param list<BookShare> $links the user's received books
+	 * @param list<IShare> $shares the user's received shares
+	 * @return list<IShare> the accepted book shares which are not in the library yet
+	 */
+	private function pendingShares(array $links, array $shares): array {
+		$known = array_map(fn (BookShare $link) => $link->getShareId(), $links);
+		return array_values(array_filter($shares, fn (IShare $share) => $share->getStatus() === IShare::STATUS_ACCEPTED
+			&& $this->ownerBookId($share) !== null
+			&& !in_array((int)$share->getId(), $known, true)));
 	}
 
 	public function receiveById(int $shareId): void {
@@ -227,6 +244,7 @@ class ShareService {
 				return;
 			}
 			$folderId = null;
+			$received = null;
 			try {
 				$received = $this->rootFolder->getUserFolder($recipient->getUID())->get($share->getTarget());
 				if (!$received instanceof File) {
@@ -246,18 +264,34 @@ class ShareService {
 			$link->setRecipientFolderId($folderId);
 			$link->setCreatedAt(time());
 			$this->mapper->insert($link);
+			if ($folderId === null) {
+				$this->notifications->notReceived($link, basename($share->getTarget()), $received?->getId());
+			}
 		} finally {
 			$this->locking->releaseLock($lock, ILockingProvider::LOCK_EXCLUSIVE);
 		}
 	}
 
 	/**
-	 * The share ended: the owner stopped sharing the book, or the recipient
-	 * removed it
+	 * The share ended. If the owner stopped sharing the book, the recipient
+	 * is told, unless they were told already because the owner deleted the
+	 * book. Not if the recipient removed the book themselves.
+	 *
+	 * @param bool $byOwner false if the recipient removed it
 	 */
-	public function ended(IShare $share): void {
-		if ($share->getShareType() === IShare::TYPE_USER && str_starts_with($share->getFullId(), 'ocinternal:')) {
-			$this->mapper->deleteByShareId((int)$share->getId());
+	public function ended(IShare $share, bool $byOwner): void {
+		if ($share->getShareType() !== IShare::TYPE_USER || !str_starts_with($share->getFullId(), 'ocinternal:')) {
+			return;
+		}
+		$shareId = (int)$share->getId();
+		try {
+			$link = $this->mapper->findByShareId($shareId);
+		} catch (DoesNotExistException) {
+			return; // not a book shared from the library
+		}
+		$this->mapper->delete($link);
+		if ($byOwner && $link->getDeletedAt() === null && !$this->deletions->isBeingDeleted($shareId)) {
+			$this->notifications->shareEnded($link, basename($share->getTarget()));
 		}
 	}
 

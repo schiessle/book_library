@@ -37,8 +37,10 @@ class BookShareListener implements IEventListener {
 		try {
 			if ($event instanceof ShareAcceptedEvent) {
 				$this->shares->accepted($event->getShare());
-			} elseif ($event instanceof ShareDeletedEvent || $event instanceof ShareDeletedFromSelfEvent) {
-				$this->shares->ended($event->getShare());
+			} elseif ($event instanceof ShareDeletedEvent) {
+				$this->shares->ended($event->getShare(), true);
+			} elseif ($event instanceof ShareDeletedFromSelfEvent) {
+				$this->shares->ended($event->getShare(), false);
 			}
 		} catch (\Throwable $e) {
 			$this->logger->error('Could not handle the shared book: ' . $e->getMessage(), ['exception' => $e]);
