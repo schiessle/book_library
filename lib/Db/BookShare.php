@@ -29,6 +29,8 @@ use OCP\DB\Types;
  * @method void setRecipientFolderId(?int $recipientFolderId)
  * @method int getCreatedAt()
  * @method void setCreatedAt(int $createdAt)
+ * @method int|null getDeletedAt()
+ * @method void setDeletedAt(?int $deletedAt)
  */
 class BookShare extends Entity {
 	/** id of the Nextcloud share of the EPUB file */
@@ -40,6 +42,8 @@ class BookShare extends Entity {
 	/** file id of the recipient's book folder, null if the book couldn't be put into their library */
 	protected $recipientFolderId;
 	protected $createdAt = 0;
+	/** when the owner deleted the book, null while it exists (again, after a restore from the trash bin) */
+	protected $deletedAt;
 
 	public function __construct() {
 		$this->addType('shareId', Types::BIGINT);
@@ -48,5 +52,6 @@ class BookShare extends Entity {
 		$this->addType('recipientId', Types::STRING);
 		$this->addType('recipientFolderId', Types::BIGINT);
 		$this->addType('createdAt', Types::BIGINT);
+		$this->addType('deletedAt', Types::BIGINT);
 	}
 }
