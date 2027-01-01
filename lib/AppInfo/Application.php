@@ -11,6 +11,7 @@ namespace OCA\BookLibrary\AppInfo;
 
 use OCA\BookLibrary\Dashboard\RecentlyFinishedWidget;
 use OCA\BookLibrary\Dashboard\UpNextWidget;
+use OCA\BookLibrary\Listener\BookFolderMovedListener;
 use OCA\BookLibrary\Listener\LoadFilesScriptsListener;
 use OCA\BookLibrary\Listener\UserDeletedListener;
 use OCA\BookLibrary\Search\LibrarySearchProvider;
@@ -19,6 +20,7 @@ use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
 use OCP\AppFramework\Bootstrap\IRegistrationContext;
+use OCP\Files\Events\Node\NodeRenamedEvent;
 use OCP\User\Events\UserDeletedEvent;
 
 class Application extends App implements IBootstrap {
@@ -32,6 +34,7 @@ class Application extends App implements IBootstrap {
 	public function register(IRegistrationContext $context): void {
 		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);
 		$context->registerEventListener(LoadAdditionalScriptsEvent::class, LoadFilesScriptsListener::class);
+		$context->registerEventListener(NodeRenamedEvent::class, BookFolderMovedListener::class);
 		$context->registerSearchProvider(LibrarySearchProvider::class);
 		$context->registerDashboardWidget(UpNextWidget::class);
 		$context->registerDashboardWidget(RecentlyFinishedWidget::class);
