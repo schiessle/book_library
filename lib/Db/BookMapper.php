@@ -106,6 +106,25 @@ class BookMapper extends QBMapper {
 	}
 
 	/**
+	 * @param int[] $folderIds
+	 * @return array<int, Book> the user's books with these folder ids, by folder id
+	 */
+	public function findByFolderIds(string $userId, array $folderIds): array {
+		$books = [];
+		foreach (array_chunk(array_values(array_unique($folderIds)), 1000) as $chunk) {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('*')
+				->from($this->getTableName())
+				->where($qb->expr()->eq('user_id', $qb->createNamedParameter($userId)))
+				->andWhere($qb->expr()->in('folder_id', $qb->createNamedParameter($chunk, IQueryBuilder::PARAM_INT_ARRAY)));
+			foreach ($this->findEntities($qb) as $book) {
+				$books[$book->getFolderId()] = $book;
+			}
+		}
+		return $books;
+	}
+
+	/**
 	 * @param int[] $ids
 	 */
 	public function deleteByIds(array $ids): void {

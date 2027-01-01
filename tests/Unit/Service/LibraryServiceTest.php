@@ -23,6 +23,7 @@ use OCA\BookLibrary\Service\HistoryService;
 use OCA\BookLibrary\Service\LibraryException;
 use OCA\BookLibrary\Service\LibraryService;
 use OCA\BookLibrary\Service\OpfWriter;
+use OCA\BookLibrary\Service\SharedRatings;
 use OCA\BookLibrary\Service\ShareLookup;
 use OCA\BookLibrary\Service\TagService;
 use OCP\Config\IUserConfig;
@@ -47,6 +48,7 @@ class LibraryServiceTest extends TestCase {
 	private TagService&MockObject $tags;
 	private BookShareMapper&MockObject $shares;
 	private ShareLookup&MockObject $shareLookup;
+	private SharedRatings&MockObject $sharedRatings;
 	private Folder&MockObject $root;
 	private IUser&MockObject $user;
 	private IRootFolder&MockObject $rootFolder;
@@ -86,6 +88,7 @@ class LibraryServiceTest extends TestCase {
 		$this->tags = $this->createMock(TagService::class);
 		$this->shares = $this->createMock(BookShareMapper::class);
 		$this->shareLookup = $this->createMock(ShareLookup::class);
+		$this->sharedRatings = $this->createMock(SharedRatings::class);
 		$userManager = $this->createMock(IUserManager::class);
 		$userManager->method('getDisplayName')->willReturnMap([['bob', 'Bob Builder']]);
 		$history = $this->createMock(HistoryService::class);
@@ -108,6 +111,7 @@ class LibraryServiceTest extends TestCase {
 			new BookComparer(),
 			$this->shares,
 			$this->shareLookup,
+			$this->sharedRatings,
 			$userManager,
 			$this->createMock(LoggerInterface::class),
 		);

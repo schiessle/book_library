@@ -15,7 +15,7 @@ use OCP\DB\Types;
 /**
  * A book shared with another user: the owner shares the EPUB file, and
  * it becomes a book in the recipient's library. This connects the two
- * books, as long as the share exists.
+ * books, also after the share ended, so both see each other's rating.
  *
  * @method int getShareId()
  * @method void setShareId(int $shareId)
@@ -31,6 +31,8 @@ use OCP\DB\Types;
  * @method void setCreatedAt(int $createdAt)
  * @method int|null getDeletedAt()
  * @method void setDeletedAt(?int $deletedAt)
+ * @method int|null getEndedAt()
+ * @method void setEndedAt(?int $endedAt)
  */
 class BookShare extends Entity {
 	/** id of the Nextcloud share of the EPUB file */
@@ -44,6 +46,8 @@ class BookShare extends Entity {
 	protected $createdAt = 0;
 	/** when the owner deleted the book, null while it exists (again, after a restore from the trash bin) */
 	protected $deletedAt;
+	/** when the share ended, null while it exists */
+	protected $endedAt;
 
 	public function __construct() {
 		$this->addType('shareId', Types::BIGINT);
@@ -53,5 +57,6 @@ class BookShare extends Entity {
 		$this->addType('recipientFolderId', Types::BIGINT);
 		$this->addType('createdAt', Types::BIGINT);
 		$this->addType('deletedAt', Types::BIGINT);
+		$this->addType('endedAt', Types::BIGINT);
 	}
 }

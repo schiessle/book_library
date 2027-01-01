@@ -108,6 +108,16 @@ namespace OCA\BookLibrary;
  *     accepted: bool,
  * }
  *
+ * A user connected with the user by a shared book, see SharedRatings.
+ * The rating is null if they didn't rate the book, or are not done
+ * reading it.
+ *
+ * @psalm-type BookLibrarySharedRating = array{
+ *     userId: string,
+ *     displayName: string,
+ *     rating: ?int,
+ * }
+ *
  * @psalm-type BookLibraryBook = array{
  *     id: int,
  *     formats: list<'paper'|'ebook'|'audio'>,
@@ -138,6 +148,7 @@ namespace OCA\BookLibrary;
  *     tags: list<BookLibraryTag>,
  *     sharedBy: ?BookLibraryUser,
  *     sharedWith: list<BookLibraryBookShare>,
+ *     sharedRatings: list<BookLibrarySharedRating>,
  * }
  *
  * @psalm-type BookLibraryLooseFile = array{

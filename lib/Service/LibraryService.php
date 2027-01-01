@@ -50,6 +50,7 @@ use Psr\Log\LoggerInterface;
  *
  * @psalm-import-type BookLibraryBook from ResponseDefinitions
  * @psalm-import-type BookLibraryBookShare from ResponseDefinitions
+ * @psalm-import-type BookLibrarySharedRating from ResponseDefinitions
  * @psalm-import-type BookLibraryTag from ResponseDefinitions
  * @psalm-import-type BookLibraryLibrary from ResponseDefinitions
  */
@@ -83,6 +84,7 @@ class LibraryService {
 		private BookComparer $comparer,
 		private BookShareMapper $shares,
 		private ShareLookup $shareLookup,
+		private SharedRatings $sharedRatings,
 		private IUserManager $userManager,
 		private LoggerInterface $logger,
 	) {
@@ -187,6 +189,7 @@ class LibraryService {
 
 		if ($indexed !== []) {
 			$this->mapper->deleteByIds(array_map(fn (Book $book) => $book->getId(), array_values($indexed)));
+			$this->shares->deleteEndedForBooks($user->getUID(), array_keys($indexed));
 			$this->covers->deleteUnused(array_keys($indexed));
 			foreach ($indexed as $book) {
 				$this->history->record($user->getUID(), $book->getFolderId(), HistoryService::REMOVED, HistoryService::snapshot($book));
@@ -226,6 +229,7 @@ class LibraryService {
 		$tagsByFolder = $this->tags->getTagsForFolders($user, $folderIds);
 		$received = $books === [] ? [] : $this->shares->findReceived($user->getUID());
 		$sharedByFile = $books === [] ? [] : $this->shareLookup->byFile($user);
+		$ratings = $books === [] ? [] : $this->sharedRatings->forUser($user->getUID());
 
 		$result = [];
 		$shelfCounts = array_fill_keys($shelves, 0);
@@ -234,7 +238,7 @@ class LibraryService {
 			$id = $b['entry']->folder->getId();
 			$epubId = $b['entry']->epub?->getId();
 			$sharedWith = $epubId === null ? [] : $sharedByFile[$epubId] ?? [];
-			$serialized = $this->serialize($b['entry'], $b['book'], $tagsByFolder[$id] ?? [], $received[$id] ?? null, $sharedWith);
+			$serialized = $this->serialize($b['entry'], $b['book'], $tagsByFolder[$id] ?? [], $received[$id] ?? null, $sharedWith, $ratings[$id] ?? []);
 			$result[] = $serialized;
 			if ($serialized['shelf'] !== null) {
 				$shelfCounts[$serialized['shelf']] = ($shelfCounts[$serialized['shelf']] ?? 0) + 1;
@@ -445,7 +449,8 @@ class LibraryService {
 		$tags = $this->tags->getTagsForFolders($user, [$id]);
 		$received = $this->shares->findReceived($user->getUID())[$id] ?? null;
 		$sharedWith = $entry->epub === null || $received !== null ? [] : $this->shareLookup->ofFile($user, $entry->epub);
-		return $this->serialize($entry, $book, $tags[$id] ?? [], $received, $sharedWith);
+		$ratings = $this->sharedRatings->forUser($user->getUID())[$id] ?? [];
+		return $this->serialize($entry, $book, $tags[$id] ?? [], $received, $sharedWith, $ratings);
 	}
 
 	/**
@@ -794,6 +799,7 @@ class LibraryService {
 		} catch (DoesNotExistException) {
 		}
 		$this->highlightLinks->deleteByFolder($user->getUID(), $id);
+		$this->shares->deleteEndedForBooks($user->getUID(), [$id]);
 		$this->covers->deleteUnused([$id]);
 	}
 
@@ -1476,9 +1482,10 @@ class LibraryService {
 	 * @param list<BookLibraryTag> $tags
 	 * @param ?BookShare $received the connection to the owner's book, if it is a book shared with the user
 	 * @param list<BookLibraryBookShare> $sharedWith the users the user shared the book with
+	 * @param list<BookLibrarySharedRating> $sharedRatings the users who see the user's rating, with theirs
 	 * @return BookLibraryBook
 	 */
-	private function serialize(BookEntry $entry, ?Book $book, array $tags, ?BookShare $received, array $sharedWith): array {
+	private function serialize(BookEntry $entry, ?Book $book, array $tags, ?BookShare $received, array $sharedWith, array $sharedRatings): array {
 		$folder = $entry->folder;
 		$sharedBy = null;
 		if ($received !== null && $entry->epub !== null) {
@@ -1521,6 +1528,7 @@ class LibraryService {
 			'tags' => $tags,
 			'sharedBy' => $sharedBy,
 			'sharedWith' => $sharedWith,
+			'sharedRatings' => $sharedRatings,
 		];
 	}
 
