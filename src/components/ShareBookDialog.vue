@@ -92,7 +92,7 @@ export default {
 		},
 	},
 
-	emits: ['close'],
+	emits: ['close', 'changed'],
 
 	data() {
 		return {
@@ -132,8 +132,6 @@ export default {
 	},
 
 	methods: {
-		t,
-
 		/**
 		 * Search after a short pause in typing. Only the answer to the
 		 * latest search is shown.
@@ -172,6 +170,7 @@ export default {
 				const share = await api.shareBook(this.book.id, user.id)
 				this.shares.push(share)
 				this.shares.sort((a, b) => a.displayName.localeCompare(b.displayName))
+				this.$emit('changed')
 				showSuccess(share.accepted
 					? t('Shared \u201c{title}\u201d with {user}', { title: this.book.title, user: share.displayName })
 					: t('Shared \u201c{title}\u201d with {user}. It shows up in their library once they accept it.', { title: this.book.title, user: share.displayName }))
@@ -188,6 +187,7 @@ export default {
 			try {
 				await api.unshareBook(this.book.id, share.id)
 				this.shares = this.shares.filter((s) => s.id !== share.id)
+				this.$emit('changed')
 				showSuccess(t('Stopped sharing \u201c{title}\u201d with {user}. The book stays in their library, without the EPUB file.', { title: this.book.title, user: share.displayName }))
 			} catch (error) {
 				showError(api.errorMessage(error, t('Could not stop sharing the book')))

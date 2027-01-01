@@ -111,6 +111,26 @@
 				</NcAppNavigationItem>
 			</template>
 
+			<template v-if="sharedWithYouCount || sharedByYouCount">
+				<NcAppNavigationCaption :name="t('Sharing')" />
+				<NcAppNavigationItem v-if="sharedWithYouCount" :name="t('Shared with you')" :to="{ name: 'sharedWithYou' }">
+					<template #icon>
+						<AccountArrowLeftOutlineIcon :size="20" />
+					</template>
+					<template #counter>
+						<NcCounterBubble :count="sharedWithYouCount" />
+					</template>
+				</NcAppNavigationItem>
+				<NcAppNavigationItem v-if="sharedByYouCount" :name="t('Shared by you')" :to="{ name: 'sharedByYou' }">
+					<template #icon>
+						<ShareVariantOutlineIcon :size="20" />
+					</template>
+					<template #counter>
+						<NcCounterBubble :count="sharedByYouCount" />
+					</template>
+				</NcAppNavigationItem>
+			</template>
+
 			<NcAppNavigationCaption :name="t('Shelves')" />
 			<NcAppNavigationItem
 				v-for="shelf in state.shelves"
@@ -197,6 +217,7 @@ import NcAppNavigationCaption from '@nextcloud/vue/components/NcAppNavigationCap
 import NcAppNavigationItem from '@nextcloud/vue/components/NcAppNavigationItem'
 import NcAppNavigationNewItem from '@nextcloud/vue/components/NcAppNavigationNewItem'
 import NcCounterBubble from '@nextcloud/vue/components/NcCounterBubble'
+import AccountArrowLeftOutlineIcon from 'vue-material-design-icons/AccountArrowLeftOutline.vue'
 import AccountMultipleOutlineIcon from 'vue-material-design-icons/AccountMultipleOutline.vue'
 import BookCancelOutlineIcon from 'vue-material-design-icons/BookCancelOutline.vue'
 import BookCheckOutlineIcon from 'vue-material-design-icons/BookCheckOutline.vue'
@@ -212,6 +233,7 @@ import CogIcon from 'vue-material-design-icons/Cog.vue'
 import DeleteIcon from 'vue-material-design-icons/Delete.vue'
 import HeadphonesIcon from 'vue-material-design-icons/Headphones.vue'
 import PlusIcon from 'vue-material-design-icons/Plus.vue'
+import ShareVariantOutlineIcon from 'vue-material-design-icons/ShareVariantOutline.vue'
 import TagOutlineIcon from 'vue-material-design-icons/TagOutline.vue'
 import UploadIcon from 'vue-material-design-icons/Upload.vue'
 import SettingsDialog from './SettingsDialog.vue'
@@ -222,6 +244,7 @@ export default {
 	name: 'LibraryNavigation',
 
 	components: {
+		AccountArrowLeftOutlineIcon,
 		AccountMultipleOutlineIcon,
 		BookCancelOutlineIcon,
 		BookCheckOutlineIcon,
@@ -245,6 +268,7 @@ export default {
 		NcCounterBubble,
 		PlusIcon,
 		SettingsDialog,
+		ShareVariantOutlineIcon,
 		TagOutlineIcon,
 		UploadIcon,
 	},
@@ -292,6 +316,14 @@ export default {
 		/** keep "Authors" highlighted on the page of a single author */
 		isAuthorRoute() {
 			return this.$route.name === 'authors' || this.$route.name === 'author'
+		},
+
+		sharedWithYouCount() {
+			return state.books.filter((book) => book.sharedBy).length
+		},
+
+		sharedByYouCount() {
+			return state.books.filter((book) => book.sharedWith?.length).length
 		},
 
 		unshelvedCount() {

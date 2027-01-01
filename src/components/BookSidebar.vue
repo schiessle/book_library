@@ -197,6 +197,28 @@
 					<NcAvatar :user="book.sharedBy.userId" :displayName="book.sharedBy.displayName" :size="24" />
 					{{ t('Shared by {user}', { user: book.sharedBy.displayName }) }}
 				</p>
+				<NcButton
+					v-else-if="book.sharedWith?.length"
+					class="book-details__shared-with"
+					variant="tertiary"
+					alignment="start"
+					wide
+					:title="t('Who the book is shared with')"
+					@click="sharing = true">
+					<template #icon>
+						<span class="book-details__avatars">
+							<NcAvatar
+								v-for="share in book.sharedWith.slice(0, 3)"
+								:key="share.id"
+								:user="share.userId"
+								:displayName="share.displayName"
+								:size="24"
+								disableMenu
+								disableTooltip />
+						</span>
+					</template>
+					{{ t('Shared with {users}', { users: book.sharedWith.map((share) => share.displayName).join(', ') }) }}
+				</NcButton>
 
 				<NcSelect
 					:modelValue="shelfOption"
@@ -310,7 +332,11 @@
 			:buttons="deleteButtons" />
 
 		<BookDetailsDialog v-if="editing" :book="book" @close="editing = false" />
-		<ShareBookDialog v-if="sharing" :book="book" @close="sharing = false" />
+		<ShareBookDialog
+			v-if="sharing"
+			:book="book"
+			@changed="reloadBook(book.id)"
+			@close="sharing = false" />
 		<input
 			ref="epubInput"
 			type="file"
@@ -367,7 +393,7 @@ import { t } from '../l10n.js'
 import { languageName } from '../languages.js'
 import { downloadUrl, filesAppUrl } from '../services/api.js'
 import { STATUS_READ, STATUS_UNREAD, STATUSES, statusInfo } from '../status.js'
-import { addEpub, authorsByKey, connectedHighlightProviders, deleteBook, markHighlights, sendToEreader, state, syncHighlights, updateBook, updateReading, upNextBooks } from '../store.js'
+import { addEpub, authorsByKey, connectedHighlightProviders, deleteBook, markHighlights, reloadBook, sendToEreader, state, syncHighlights, updateBook, updateReading, upNextBooks } from '../store.js'
 
 const NO_SHELF = ''
 const MORE_LIMIT = 10
@@ -636,6 +662,8 @@ export default {
 	},
 
 	methods: {
+		reloadBook,
+
 		toggleCover() {
 			this.coverChoice = coverChoice = !this.smallCover
 		},
@@ -846,6 +874,15 @@ export default {
 	display: flex;
 	align-items: center;
 	gap: calc(2 * var(--default-grid-baseline));
+}
+
+/* the avatars overlap a little, like stacked cards */
+.book-details__avatars {
+	display: flex;
+}
+
+.book-details__avatars > * + * {
+	margin-inline-start: -8px;
 }
 
 .book-details__hint {

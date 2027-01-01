@@ -49,6 +49,7 @@ class ShareService {
 
 	public function __construct(
 		private LibraryService $library,
+		private ShareLookup $lookup,
 		private IShareManager $shareManager,
 		private BookShareMapper $mapper,
 		private IRootFolder $rootFolder,
@@ -72,10 +73,7 @@ class ShareService {
 		if ($epub === null) {
 			return [];
 		}
-		$shares = $this->shareManager->getSharesBy($owner->getUID(), IShare::TYPE_USER, $epub, false, -1);
-		$result = array_map(fn (IShare $share) => $this->serialize($share), $shares);
-		usort($result, fn ($a, $b) => strnatcasecmp($a['displayName'], $b['displayName']));
-		return $result;
+		return $this->lookup->ofFile($owner, $epub);
 	}
 
 	/**
@@ -119,7 +117,7 @@ class ShareService {
 			throw new LibraryException($e->getMessage());
 		}
 		// read again: it may have been accepted right away
-		return $this->serialize($this->shareManager->getShareById($share->getFullId()));
+		return $this->lookup->serialize($this->shareManager->getShareById($share->getFullId()));
 	}
 
 	/**
@@ -274,18 +272,5 @@ class ShareService {
 		// a string, Nextcloud 32 doesn't allow numbers as attribute values
 		$id = $share->getAttributes()?->getAttribute(self::ATTRIBUTE_SCOPE, self::ATTRIBUTE_BOOK);
 		return is_string($id) && ctype_digit($id) && (int)$id > 0 ? (int)$id : null;
-	}
-
-	/**
-	 * @return BookLibraryBookShare
-	 */
-	private function serialize(IShare $share): array {
-		$userId = $share->getSharedWith();
-		return [
-			'id' => $share->getId(),
-			'userId' => $userId,
-			'displayName' => $this->userManager->getDisplayName($userId) ?? $userId,
-			'accepted' => $share->getStatus() === IShare::STATUS_ACCEPTED,
-		];
 	}
 }

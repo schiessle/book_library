@@ -137,6 +137,7 @@ namespace OCA\BookLibrary;
  *     hasHighlights: bool,
  *     tags: list<BookLibraryTag>,
  *     sharedBy: ?BookLibraryUser,
+ *     sharedWith: list<BookLibraryBookShare>,
  * }
  *
  * @psalm-type BookLibraryLooseFile = array{
