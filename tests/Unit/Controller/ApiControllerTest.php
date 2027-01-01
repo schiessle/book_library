@@ -13,6 +13,7 @@ use OCA\BookLibrary\Controller\ApiController;
 use OCA\BookLibrary\Service\DuplicateBookException;
 use OCA\BookLibrary\Service\LibraryException;
 use OCA\BookLibrary\Service\LibraryService;
+use OCA\BookLibrary\Service\ShareService;
 use OCP\AppFramework\Http;
 use OCP\Files\NotPermittedException;
 use OCP\IL10N;
@@ -41,7 +42,7 @@ class ApiControllerTest extends TestCase {
 		$session->method('getUser')->willReturn($this->user);
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
-		$this->controller = new ApiController($this->request, $session, $this->library, $l10n, $this->logger);
+		$this->controller = new ApiController($this->request, $session, $this->library, $this->createMock(ShareService::class), $l10n, $this->logger);
 	}
 
 	public function testOnlyKnownFieldsArePassedOn(): void {

@@ -15,6 +15,7 @@ use OCA\BookLibrary\Service\BookMetadata;
 use OCA\BookLibrary\Service\DuplicateBookException;
 use OCA\BookLibrary\Service\LibraryException;
 use OCA\BookLibrary\Service\LibraryService;
+use OCA\BookLibrary\Service\ShareService;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\ApiRoute;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
@@ -42,6 +43,7 @@ class ApiController extends OCSController {
 		IRequest $request,
 		private IUserSession $userSession,
 		private LibraryService $library,
+		private ShareService $shares,
 		private IL10N $l10n,
 		private LoggerInterface $logger,
 	) {
@@ -68,14 +70,20 @@ class ApiController extends OCSController {
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'GET', url: '/api/v1/library')]
 	public function library(): DataResponse {
-		return $this->handle(fn (IUser $user) => $this->library->getLibrary($user));
+		return $this->handle(function (IUser $user) {
+			$library = $this->library->getLibrary($user);
+			// books shared with the user are put into the library while indexing
+			$library['pending'] += $this->shares->countPending($user);
+			return $library;
+		});
 	}
 
 	/**
 	 * Index new and changed books
 	 *
 	 * Reads the metadata of a limited number of books per request and
-	 * removes deleted books from the index. Call it again while "pending"
+	 * removes deleted books from the index. Books other users shared are
+	 * put into the library first. Call it again while "pending"
 	 * is greater than 0.
 	 *
 	 * @return DataResponse<Http::STATUS_OK, BookLibraryLibrary, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_LOCKED|Http::STATUS_INTERNAL_SERVER_ERROR, BookLibraryError, array{}>
@@ -90,7 +98,10 @@ class ApiController extends OCSController {
 	#[NoAdminRequired]
 	#[ApiRoute(verb: 'POST', url: '/api/v1/library/index')]
 	public function indexLibrary(): DataResponse {
-		return $this->handle(fn (IUser $user) => $this->library->indexLibrary($user));
+		return $this->handle(function (IUser $user) {
+			$this->shares->receivePending($user);
+			return $this->library->indexLibrary($user);
+		});
 	}
 
 	/**

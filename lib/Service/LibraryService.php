@@ -12,6 +12,8 @@ namespace OCA\BookLibrary\Service;
 use OCA\BookLibrary\AppInfo\Application;
 use OCA\BookLibrary\Db\Book;
 use OCA\BookLibrary\Db\BookMapper;
+use OCA\BookLibrary\Db\BookShare;
+use OCA\BookLibrary\Db\BookShareMapper;
 use OCA\BookLibrary\Db\HighlightLinkMapper;
 use OCA\BookLibrary\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -27,6 +29,7 @@ use OCP\Files\NotFoundException;
 use OCP\IL10N;
 use OCP\ITempManager;
 use OCP\IUser;
+use OCP\IUserManager;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -76,6 +79,8 @@ class LibraryService {
 		private ITempManager $tempManager,
 		private HistoryService $history,
 		private BookComparer $comparer,
+		private BookShareMapper $shares,
+		private IUserManager $userManager,
 		private LoggerInterface $logger,
 	) {
 	}
@@ -216,12 +221,14 @@ class LibraryService {
 	private function libraryResponse(IUser $user, array $books, array $shelves, array $loose, int $pending, int $removed): array {
 		$folderIds = array_map(fn ($b) => $b['entry']->folder->getId(), $books);
 		$tagsByFolder = $this->tags->getTagsForFolders($user, $folderIds);
+		$received = $books === [] ? [] : $this->shares->findReceived($user->getUID());
 
 		$result = [];
 		$shelfCounts = array_fill_keys($shelves, 0);
 		$usedTags = [];
 		foreach ($books as $b) {
-			$serialized = $this->serialize($b['entry'], $b['book'], $tagsByFolder[$b['entry']->folder->getId()] ?? []);
+			$id = $b['entry']->folder->getId();
+			$serialized = $this->serialize($b['entry'], $b['book'], $tagsByFolder[$id] ?? [], $received[$id] ?? null);
 			$result[] = $serialized;
 			if ($serialized['shelf'] !== null) {
 				$shelfCounts[$serialized['shelf']] = ($shelfCounts[$serialized['shelf']] ?? 0) + 1;
@@ -430,7 +437,7 @@ class LibraryService {
 			$book = null; // not indexed yet
 		}
 		$tags = $this->tags->getTagsForFolders($user, [$id]);
-		return $this->serialize($entry, $book, $tags[$id] ?? []);
+		return $this->serialize($entry, $book, $tags[$id] ?? [], $this->shares->findReceived($user->getUID())[$id] ?? null);
 	}
 
 	/**
@@ -789,6 +796,92 @@ class LibraryService {
 		return $this->findEntry($this->getLibraryFolder($user), $id)->epub;
 	}
 
+	/**
+	 * Put an EPUB file shared with the recipient into their library. If
+	 * they have the book without EPUB file, e.g. as paper book or from an
+	 * earlier share, the EPUB is added to it. Otherwise it gets a new book
+	 * folder, not on a shelf, with the metadata and the cover of the
+	 * owner's book, so the recipient keeps them when the owner stops
+	 * sharing the book. The recipient's reading status, rating, notes and
+	 * highlights are their own.
+	 *
+	 * @param File $received the shared EPUB file, where the share put it in the recipient's files
+	 * @return int the id of the recipient's book
+	 * @throws LibraryException if the owner's book is gone or the file can't be moved into the library
+	 */
+	public function receiveSharedBook(IUser $owner, int $ownerBookId, IUser $recipient, File $received): int {
+		$ownerRoot = $this->findLibraryFolder($owner) ?? throw new LibraryException($this->l10n->t('Book not found'), 404);
+		$meta = $this->readMetadata($this->findEntry($ownerRoot, $ownerBookId));
+		$root = $this->getLibraryFolder($recipient);
+
+		$existing = $this->findBookWithoutEpub($recipient, $root, $meta);
+		if ($existing !== null) {
+			$opfMeta = $existing->opf === null ? null : $this->readOpf($existing->opf);
+			if ($opfMeta !== null && $opfMeta->formats === null) {
+				// the user has the paper book and now the ebook as well, see addEpub()
+				$opfMeta->formats = [BookMetadata::PAPER];
+				$this->writeOpf($existing, $opfMeta);
+			}
+			$this->moveInto($received, $existing->folder, false);
+			return $this->reindex($recipient, $root, $existing->folder->getId())['id'];
+		}
+
+		// the recipient gets the ebook, not the owner's paper book or audiobook
+		$meta->formats = [BookMetadata::EBOOK];
+		$meta->links = [];
+		$title = $meta->title ?? pathinfo($received->getName(), PATHINFO_FILENAME);
+		$folder = $root->newFolder($root->getNonExistingName($this->folderName($title)));
+		$epub = $this->moveInto($received, $folder, true);
+		$opf = $folder->newFile(self::OPF_FILE, $this->opfWriter->write(null, $meta));
+		$cover = null;
+		if ($meta->cover !== null) {
+			$type = (new \finfo(FILEINFO_MIME_TYPE))->buffer($meta->cover);
+			$extension = is_string($type) ? (self::COVER_TYPES[$type] ?? null) : null;
+			if ($extension !== null) {
+				$cover = $folder->newFile('cover.' . $extension, $meta->cover);
+			}
+		}
+		$this->saveMetadata($recipient, new BookEntry($folder, null, $epub, $opf, $cover), null, $meta, time());
+		return $folder->getId();
+	}
+
+	/**
+	 * The user's book without EPUB file which is the same book, null if
+	 * there is none
+	 */
+	private function findBookWithoutEpub(IUser $user, Folder $root, BookMetadata $meta): ?BookEntry {
+		$books = array_filter($this->mapper->findAllForUser($user->getUID()), fn (Book $book) => $book->getFileId() === null);
+		$duplicate = $this->comparer->findDuplicate($meta, $books);
+		if ($duplicate === null) {
+			return null;
+		}
+		try {
+			$entry = $this->findEntry($root, $duplicate->getFolderId());
+		} catch (LibraryException) {
+			return null; // removed from the library meanwhile
+		}
+		return $entry->epub === null ? $entry : null;
+	}
+
+	/**
+	 * @param bool $newFolder whether the folder was just created for the file, it is removed again if the move fails
+	 * @throws LibraryException if Nextcloud doesn't allow the move, e.g. into a shared folder
+	 */
+	private function moveInto(File $file, Folder $folder, bool $newFolder): File {
+		try {
+			$moved = $file->move($folder->getPath() . '/' . $folder->getNonExistingName($file->getName()));
+		} catch (\Exception $e) {
+			if ($newFolder) {
+				$folder->delete();
+			}
+			throw new LibraryException($e->getMessage());
+		}
+		if (!$moved instanceof File) {
+			throw new \LogicException('Moving a file gave a folder');
+		}
+		return $moved;
+	}
+
 	public function getNotes(IUser $user, int $id): string {
 		return $this->readTextFile($user, $id, self::NOTES_FILE);
 	}
@@ -1134,13 +1227,17 @@ class LibraryService {
 	 * EPUB, the cover image over the EPUB's cover.
 	 */
 	private function index(IUser $user, BookEntry $entry, ?Book $book): Book {
+		return $this->saveMetadata($user, $entry, $book, $this->readMetadata($entry), $entry->addedAt());
+	}
+
+	private function readMetadata(BookEntry $entry): BookMetadata {
 		$epubMeta = $entry->epub !== null ? $this->parseFile($entry->epub) : null;
 		$opfMeta = $entry->opf !== null ? $this->readOpf($entry->opf) : null;
 		$meta = BookMetadata::merge($opfMeta, $epubMeta);
 		if ($entry->cover !== null) {
 			$meta->cover = $this->readFile($entry->cover, self::MAX_COVER_SIZE) ?? $meta->cover;
 		}
-		return $this->saveMetadata($user, $entry, $book, $meta, $entry->addedAt());
+		return $meta;
 	}
 
 	/**
@@ -1365,8 +1462,15 @@ class LibraryService {
 	/**
 	 * @return BookLibraryBook
 	 */
-	private function serialize(BookEntry $entry, ?Book $book, array $tags): array {
+	private function serialize(BookEntry $entry, ?Book $book, array $tags, ?BookShare $received): array {
 		$folder = $entry->folder;
+		$sharedBy = null;
+		if ($received !== null && $entry->epub !== null) {
+			$sharedBy = [
+				'userId' => $received->getOwnerId(),
+				'displayName' => $this->userManager->getDisplayName($received->getOwnerId()) ?? $received->getOwnerId(),
+			];
+		}
 		return [
 			'id' => $folder->getId(),
 			'formats' => $book?->getFormatList() ?? [$entry->isPaper() ? BookMetadata::PAPER : BookMetadata::EBOOK],
@@ -1399,6 +1503,7 @@ class LibraryService {
 			'rating' => $book?->getRating(),
 			'hasHighlights' => $entry->highlights !== null,
 			'tags' => $tags,
+			'sharedBy' => $sharedBy,
 		];
 	}
 

@@ -146,6 +146,44 @@ export const saveEreaders = async (ereaders) => data(await axios.put(url('/eread
  */
 export const sendToEreader = async (id, ereader) => data(await axios.post(url(`/books/${id}/send`), { ereader }, config))
 
+/**
+ * The users a book is shared with
+ *
+ * @param {number} id the book
+ * @return {Promise<Array<{id: string, userId: string, displayName: string, accepted: boolean}>>}
+ */
+export const fetchShares = async (id) => data(await axios.get(url(`/books/${id}/shares`), config)).shares
+
+/**
+ * Share a book with a user
+ *
+ * @param {number} id the book
+ * @param {string} userId the user
+ */
+export const shareBook = async (id, userId) => data(await axios.post(url(`/books/${id}/shares`), { userId }, config)).share
+
+export const unshareBook = async (id, shareId) => axios.delete(url(`/books/${id}/shares/${shareId}`), config)
+
+/**
+ * Search the users a file can be shared with, with the search of the
+ * Files app, so the sharing settings of the admin apply
+ *
+ * @param {string} search the search term
+ * @return {Promise<Array<{userId: string, displayName: string, subname: string}>>}
+ */
+export async function searchShareRecipients(search) {
+	const response = await axios.get(generateOcsUrl('/apps/files_sharing/api/v1/sharees'), {
+		...config,
+		params: { search, itemType: 'file', shareType: [0], perPage: 20, lookup: false },
+	})
+	const result = response.data.ocs.data
+	return [...(result.exact?.users ?? []), ...(result.users ?? [])].map((user) => ({
+		userId: user.value.shareWith,
+		displayName: user.label,
+		subname: user.shareWithDisplayNameUnique ?? '',
+	}))
+}
+
 export const createShelf = async (name) => axios.post(url('/shelves'), { name }, config)
 export const renameShelf = async (name, newName) => axios.put(url('/shelves'), { name, newName }, config)
 export const deleteShelf = async (name) => axios.delete(url('/shelves'), { ...config, params: { name } })

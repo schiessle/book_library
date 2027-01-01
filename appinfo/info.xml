@@ -23,6 +23,7 @@
 - **Rate** the books you have read with one to five stars
 - Notes are stored in a `README.md` next to the book, the passages you highlighted while reading in a `highlights.md`
 - **Highlight sync** (experimental): import the highlights and notes you made on a PocketBook e-reader from the PocketBook cloud. Other apps can add more services
+- **Share** a book with other users: it shows up in their library, with the EPUB file read-only. Your notes, highlights and rating stay private
 - **Send to your e-reader**: email the EPUB file of a book to your Kindle, PocketBook or any other e-reader with an email address
 - Find your books in the **Nextcloud search**, see what's up next and what you finished recently on the **dashboard**, and open the book of a file in the **Files app** with "Show in Books"
 ]]></description>
@@ -39,10 +40,11 @@
 - **Bewerte** die gelesenen Bücher mit einem bis fünf Sternen
 - Notizen werden in einer `README.md` neben dem Buch gespeichert, die beim Lesen markierten Stellen in einer `highlights.md`
 - **Markierungen synchronisieren** (experimentell): Importiere die Markierungen und Notizen von deinem PocketBook-E-Reader aus der PocketBook Cloud. Andere Apps können weitere Dienste ergänzen
+- **Teile** ein Buch mit anderen Nutzern: Es erscheint in ihrer Bücherei, die EPUB-Datei nur zum Lesen. Deine Notizen, Markierungen und Bewertungen bleiben privat
 - **An deinen E-Reader senden**: Schicke die EPUB-Datei eines Buchs per E-Mail an deinen Kindle, dein PocketBook oder jeden anderen E-Reader mit E-Mail-Adresse
 - Finde deine Bücher in der **Nextcloud-Suche**, sieh auf dem **Dashboard**, was als Nächstes kommt und was du zuletzt beendet hast, und öffne das Buch zu einer Datei in der **Dateien-App** mit „In der Bücherei anzeigen“
 ]]></description>
-	<version>1.1.0</version>
+	<version>1.2.0</version>
 	<licence>agpl</licence>
 	<author mail="bjoern@schiessle.org">Bjoern Schiessle</author>
 	<namespace>BookLibrary</namespace>
