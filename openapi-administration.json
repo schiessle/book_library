@@ -530,6 +530,10 @@
         {
             "name": "lookup",
             "description": "Search online catalogs for the details of a book, and the admin settings of the search"
+        },
+        {
+            "name": "share",
+            "description": "Share books with other users"
         }
     ]
 }

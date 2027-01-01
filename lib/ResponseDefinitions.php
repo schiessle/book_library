@@ -96,6 +96,18 @@ namespace OCA\BookLibrary;
  *     url: string,
  * }
  *
+ * @psalm-type BookLibraryUser = array{
+ *     userId: string,
+ *     displayName: string,
+ * }
+ *
+ * @psalm-type BookLibraryBookShare = array{
+ *     id: string,
+ *     userId: string,
+ *     displayName: string,
+ *     accepted: bool,
+ * }
+ *
  * @psalm-type BookLibraryBook = array{
  *     id: int,
  *     formats: list<'paper'|'ebook'|'audio'>,
@@ -124,6 +136,7 @@ namespace OCA\BookLibrary;
  *     rating: ?int,
  *     hasHighlights: bool,
  *     tags: list<BookLibraryTag>,
+ *     sharedBy: ?BookLibraryUser,
  * }
  *
  * @psalm-type BookLibraryLooseFile = array{

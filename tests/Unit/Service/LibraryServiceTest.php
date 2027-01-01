@@ -11,6 +11,8 @@ namespace OCA\BookLibrary\Tests\Unit\Service;
 
 use OCA\BookLibrary\Db\Book;
 use OCA\BookLibrary\Db\BookMapper;
+use OCA\BookLibrary\Db\BookShare;
+use OCA\BookLibrary\Db\BookShareMapper;
 use OCA\BookLibrary\Db\HighlightLinkMapper;
 use OCA\BookLibrary\Service\BookComparer;
 use OCA\BookLibrary\Service\BookEntry;
@@ -31,6 +33,7 @@ use OCP\Files\NotFoundException;
 use OCP\IL10N;
 use OCP\ITempManager;
 use OCP\IUser;
+use OCP\IUserManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -41,6 +44,7 @@ class LibraryServiceTest extends TestCase {
 
 	private BookMapper&MockObject $mapper;
 	private TagService&MockObject $tags;
+	private BookShareMapper&MockObject $shares;
 	private Folder&MockObject $root;
 	private IUser&MockObject $user;
 	private IRootFolder&MockObject $rootFolder;
@@ -75,6 +79,9 @@ class LibraryServiceTest extends TestCase {
 		$this->mapper->method('update')->willReturnArgument(0);
 		$this->mapper->method('insert')->willReturnCallback(fn (Book $book) => $this->inserted = $book);
 		$this->tags = $this->createMock(TagService::class);
+		$this->shares = $this->createMock(BookShareMapper::class);
+		$userManager = $this->createMock(IUserManager::class);
+		$userManager->method('getDisplayName')->willReturnMap([['bob', 'Bob Builder']]);
 		$history = $this->createMock(HistoryService::class);
 		$history->method('record')->willReturnCallback(function (string $userId, int $folderId, string $type, array $data = [], ?int $occurredAt = null): void {
 			$this->events[] = ['type' => $type, 'folderId' => $folderId, 'data' => $data, 'occurredAt' => $occurredAt];
@@ -93,6 +100,8 @@ class LibraryServiceTest extends TestCase {
 			$this->createMock(ITempManager::class),
 			$history,
 			new BookComparer(),
+			$this->shares,
+			$userManager,
 			$this->createMock(LoggerInterface::class),
 		);
 	}
@@ -392,6 +401,25 @@ class LibraryServiceTest extends TestCase {
 		$library = $this->service->getLibrary($this->user);
 
 		$this->assertSame([$folder->getId()], array_column($library['books'], 'id'));
+	}
+
+	public function testABookSharedWithTheUserSaysWhoSharedIt(): void {
+		$book = $this->existingBook();
+		$link = new BookShare();
+		$link->setOwnerId('bob');
+		$link->setRecipientFolderId($book->getFolderId());
+		$this->shares->method('findReceived')->with('alice')->willReturn([$book->getFolderId() => $link]);
+
+		$result = $this->service->getBook($this->user, $book->getFolderId());
+
+		$this->assertSame(['userId' => 'bob', 'displayName' => 'Bob Builder'], $result['sharedBy']);
+	}
+
+	public function testOwnBooksAreNotSharedBySomeone(): void {
+		$book = $this->existingBook();
+		$this->shares->method('findReceived')->willReturn([]);
+
+		$this->assertNull($this->service->getBook($this->user, $book->getFolderId())['sharedBy']);
 	}
 
 	public function testAShelfIsNotABook(): void {

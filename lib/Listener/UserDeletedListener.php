@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\BookLibrary\Listener;
 
 use OCA\BookLibrary\Db\BookMapper;
+use OCA\BookLibrary\Db\BookShareMapper;
 use OCA\BookLibrary\Db\HighlightLinkMapper;
 use OCA\BookLibrary\Service\CoverService;
 use OCA\BookLibrary\Service\HistoryService;
@@ -19,7 +20,8 @@ use OCP\User\Events\UserDeletedEvent;
 
 /**
  * Removes the book index of a deleted user, their reading history, the
- * links to their highlight services and the covers no other user needs
+ * links to their highlight services, the connections of the books
+ * they shared or were shared with them, and the covers no other user needs
  * any more. The user's preferences, with the logins to the highlight
  * services, are removed by Nextcloud itself.
  *
@@ -31,6 +33,7 @@ class UserDeletedListener implements IEventListener {
 		private HighlightLinkMapper $highlightLinks,
 		private CoverService $covers,
 		private HistoryService $history,
+		private BookShareMapper $shares,
 	) {
 	}
 
@@ -44,6 +47,7 @@ class UserDeletedListener implements IEventListener {
 		$this->mapper->deleteByUser($userId);
 		$this->highlightLinks->deleteByUser($userId);
 		$this->history->deleteForUser($userId);
+		$this->shares->deleteByUser($userId);
 		$this->covers->deleteUnused($folderIds);
 	}
 }

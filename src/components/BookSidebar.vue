@@ -57,6 +57,12 @@
 				</template>
 				{{ t('Send to {ereader}', { ereader: ereader.name }) }}
 			</NcActionButton>
+			<NcActionButton v-if="canShare" closeAfterClick @click="sharing = true">
+				<template #icon>
+					<ShareVariantOutlineIcon :size="20" />
+				</template>
+				{{ t('Share') }}
+			</NcActionButton>
 			<NcActionLink v-if="book.fileId" :href="download" :download="book.fileName">
 				<template #icon>
 					<DownloadIcon :size="20" />
@@ -187,6 +193,11 @@
 
 				<BookFormats :book="book" @addEpub="$refs.epubInput.click()" />
 
+				<p v-if="book.sharedBy" class="book-details__shared-by">
+					<NcAvatar :user="book.sharedBy.userId" :displayName="book.sharedBy.displayName" :size="24" />
+					{{ t('Shared by {user}', { user: book.sharedBy.displayName }) }}
+				</p>
+
 				<NcSelect
 					:modelValue="shelfOption"
 					:options="shelfOptions"
@@ -295,10 +306,11 @@
 		<NcDialog
 			v-model:open="confirmDelete"
 			:name="t('Delete book')"
-			:message="t('The folder &quot;{folder}&quot; including the book, its notes and all other files in it will be moved to the trash bin.', { folder: book.folderName })"
+			:message="deleteMessage"
 			:buttons="deleteButtons" />
 
 		<BookDetailsDialog v-if="editing" :book="book" @close="editing = false" />
+		<ShareBookDialog v-if="sharing" :book="book" @close="sharing = false" />
 		<input
 			ref="epubInput"
 			type="file"
@@ -315,6 +327,7 @@ import NcActionLink from '@nextcloud/vue/components/NcActionLink'
 import NcActions from '@nextcloud/vue/components/NcActions'
 import NcAppSidebar from '@nextcloud/vue/components/NcAppSidebar'
 import NcAppSidebarTab from '@nextcloud/vue/components/NcAppSidebarTab'
+import NcAvatar from '@nextcloud/vue/components/NcAvatar'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcDateTimePickerNative from '@nextcloud/vue/components/NcDateTimePickerNative'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
@@ -338,6 +351,7 @@ import InformationOutlineIcon from 'vue-material-design-icons/InformationOutline
 import NoteTextOutlineIcon from 'vue-material-design-icons/NoteTextOutline.vue'
 import PencilOutlineIcon from 'vue-material-design-icons/PencilOutline.vue'
 import SendOutlineIcon from 'vue-material-design-icons/SendOutline.vue'
+import ShareVariantOutlineIcon from 'vue-material-design-icons/ShareVariantOutline.vue'
 import SyncIcon from 'vue-material-design-icons/Sync.vue'
 import AuthorLinks from './AuthorLinks.vue'
 import BookCover from './BookCover.vue'
@@ -346,6 +360,7 @@ import BookFormats from './BookFormats.vue'
 import BookGrid from './BookGrid.vue'
 import BookNotes from './BookNotes.vue'
 import RemoteBookDialog from './RemoteBookDialog.vue'
+import ShareBookDialog from './ShareBookDialog.vue'
 import StarRating from './StarRating.vue'
 import { authorKey } from '../authors.js'
 import { t } from '../l10n.js'
@@ -412,12 +427,15 @@ export default {
 		NcActions,
 		NcAppSidebar,
 		NcAppSidebarTab,
+		NcAvatar,
 		NcDialog,
 		NcSelect,
 		NoteTextOutlineIcon,
 		PencilOutlineIcon,
 		RemoteBookDialog,
 		SendOutlineIcon,
+		ShareBookDialog,
+		ShareVariantOutlineIcon,
 		StarRating,
 		SyncIcon,
 	},
@@ -437,6 +455,7 @@ export default {
 			saving: null,
 			confirmDelete: false,
 			editing: false,
+			sharing: false,
 			/** the highlights tab is shown before highlights.md exists */
 			addingHighlights: false,
 			/** id of the highlight service the highlights are imported from */
@@ -467,6 +486,18 @@ export default {
 		/** the e-readers the book can be sent to: only books with an EPUB file */
 		ereaders() {
 			return this.book.fileId ? state.ereaders.ereaders : []
+		},
+
+		/** only the user's own books with an EPUB file can be shared, not books shared with them */
+		canShare() {
+			return Boolean(this.book.fileId) && !this.book.sharedBy
+		},
+
+		deleteMessage() {
+			if (this.book.sharedBy) {
+				return t('The folder "{folder}" with your notes and all other files in it will be moved to the trash bin. The EPUB file {user} shared with you is removed from your files, {user} keeps it.', { folder: this.book.folderName, user: this.book.sharedBy.displayName })
+			}
+			return t('The folder "{folder}" including the book, its notes and all other files in it will be moved to the trash bin.', { folder: this.book.folderName })
 		},
 
 		isRead() {
@@ -809,6 +840,12 @@ export default {
 .book-details__rating-label {
 	margin-inline-end: auto;
 	font-weight: bold;
+}
+
+.book-details__shared-by {
+	display: flex;
+	align-items: center;
+	gap: calc(2 * var(--default-grid-baseline));
 }
 
 .book-details__hint {

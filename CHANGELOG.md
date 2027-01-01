@@ -4,6 +4,13 @@ All notable changes to this app are documented in this file.
 
 ## Unreleased
 
+### Sharing books
+
+- Share a book with other users: "Share" in the menu of the sidebar. The EPUB file is shared read-only, as a normal Nextcloud share, so it also shows up in the Files app. Your notes, highlights, reading status and rating stay private. The dialog lists who you shared the book with, and whether they accepted it yet, and lets you stop sharing it
+- A book shared with you goes into your library, not on a shelf, with the title, authors, cover and the other details of the owner's book, written to its `metadata.opf` and cover image. When the owner stops sharing it, the book stays in your library, without the EPUB file. If you have the book already without EPUB file, e.g. as paper book, the EPUB file is added to it. The sidebar says who shared the book with you
+- If you have to accept shares, the book arrives when you accept it. If your library is in a shared folder, Nextcloud doesn't allow the shared EPUB file in there, and it stays where Nextcloud put it in your files
+- Deleting a book someone shared with you removes the EPUB file from your files, the owner keeps it
+
 ### Changes
 
 - On low screens, e.g. laptops, the sidebar shows a small cover next to the title, so there is room for the details below. Click the cover to make it large, click it again to make it small; on large screens it starts large
