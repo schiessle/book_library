@@ -10,6 +10,7 @@ All notable changes to this app are documented in this file.
 - A book shared with you goes into your library, not on a shelf, with the title, authors, cover and the other details of the owner's book, written to its `metadata.opf` and cover image. When the owner stops sharing it, the book stays in your library, without the EPUB file. If you have the book already without EPUB file, e.g. as paper book, the EPUB file is added to it. The sidebar says who shared the book with you
 - If you have to accept shares, the book arrives when you accept it. If your library is in a shared folder, Nextcloud doesn't allow the shared EPUB file in there, and it stays where Nextcloud put it in your files
 - Deleting a book someone shared with you removes the EPUB file from your files, the owner keeps it
+- "Shared with you" and "Shared by you" in the navigation list the shared books by person. The books show a share symbol on their cover, and the sidebar of a book you shared says who you shared it with; click it to change the shares
 
 ### Changes
 

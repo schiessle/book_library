@@ -10,13 +10,14 @@
 			:title="book.author ? `${book.title} – ${book.author}` : book.title">
 			<span class="book-card__cover">
 				<BookCover :book="book" />
-				<span v-if="formats.length" class="book-card__format" :title="formatsLabel">
+				<span v-if="formats.length || sharingLabel" class="book-card__format" :title="pillLabel">
 					<component
 						:is="format.icon"
 						v-for="format in formats"
 						:key="format.value"
 						:size="16" />
-					<span class="hidden-visually">{{ formatsLabel }}</span>
+					<ShareVariantIcon v-if="sharingLabel" :size="16" />
+					<span class="hidden-visually">{{ pillLabel }}</span>
 				</span>
 				<span
 					v-if="!isUnread"
@@ -62,12 +63,13 @@
 import NcButton from '@nextcloud/vue/components/NcButton'
 import BookmarkIcon from 'vue-material-design-icons/Bookmark.vue'
 import BookmarkOutlineIcon from 'vue-material-design-icons/BookmarkOutline.vue'
+import ShareVariantIcon from 'vue-material-design-icons/ShareVariant.vue'
 import StarIcon from 'vue-material-design-icons/Star.vue'
 import StarOutlineIcon from 'vue-material-design-icons/StarOutline.vue'
 import AuthorLinks from './AuthorLinks.vue'
 import BookCover from './BookCover.vue'
 import { FORMAT_EBOOK, formatInfo } from '../formats.js'
-import { n } from '../l10n.js'
+import { n, t } from '../l10n.js'
 import { STATUS_UNREAD, statusInfo, visibleRating } from '../status.js'
 import { updateReading } from '../store.js'
 
@@ -80,6 +82,7 @@ export default {
 		BookmarkIcon,
 		BookmarkOutlineIcon,
 		NcButton,
+		ShareVariantIcon,
 		StarIcon,
 		StarOutlineIcon,
 	},
@@ -107,6 +110,19 @@ export default {
 
 		formatsLabel() {
 			return this.formats.map((format) => format.label).join(', ')
+		},
+
+		/** who shared the book with the user, or who the user shared it with */
+		sharingLabel() {
+			if (this.book.sharedBy) {
+				return t('Shared by {user}', { user: this.book.sharedBy.displayName })
+			}
+			const names = (this.book.sharedWith ?? []).map((share) => share.displayName)
+			return names.length ? t('Shared with {users}', { users: names.join(', ') }) : ''
+		},
+
+		pillLabel() {
+			return [this.formatsLabel, this.sharingLabel].filter(Boolean).join(' · ')
 		},
 
 		active() {

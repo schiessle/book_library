@@ -60,6 +60,34 @@ export const readBooks = computed(() => state.books
 export const dnfBooks = computed(() => state.books.filter((book) => book.status === STATUS_DNF).sort(byTitle))
 
 /**
+ * Books by person, sorted by name, the books by title
+ *
+ * @param {Array<{book: object, userId: string, displayName: string}>} entries a book and a person
+ * @return {Array<{userId: string, displayName: string, books: object[]}>}
+ */
+function groupByPerson(entries) {
+	const groups = new Map()
+	for (const { book, userId, displayName } of entries) {
+		if (!groups.has(userId)) {
+			groups.set(userId, { userId, displayName, books: [] })
+		}
+		groups.get(userId).books.push(book)
+	}
+	return [...groups.values()]
+		.map((group) => ({ ...group, books: group.books.sort(byTitle) }))
+		.sort((a, b) => compareNames(a.displayName, b.displayName))
+}
+
+/** the books others shared with the user, by owner */
+export const sharedWithYou = computed(() => groupByPerson(state.books
+	.filter((book) => book.sharedBy)
+	.map((book) => ({ book, ...book.sharedBy }))))
+
+/** the books the user shared, by recipient: a book shared with several people is in each group */
+export const sharedByYou = computed(() => groupByPerson(state.books
+	.flatMap((book) => (book.sharedWith ?? []).map((share) => ({ book, userId: share.userId, displayName: share.displayName })))))
+
+/**
  * All authors of the library with their books, sorted by last name
  */
 export const authors = computed(() => {
@@ -178,6 +206,19 @@ function replaceBook(book) {
 		state.books.push(book)
 	} else {
 		state.books.splice(index, 1, book)
+	}
+}
+
+/**
+ * Load a book again, e.g. after it was shared
+ *
+ * @param {number} id the book
+ */
+export async function reloadBook(id) {
+	try {
+		replaceBook(await api.getBook(id))
+	} catch (error) {
+		logger.error('Could not load the book again', { error })
 	}
 }
 

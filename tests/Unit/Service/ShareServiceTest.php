@@ -14,6 +14,7 @@ use OCA\BookLibrary\Db\BookShare;
 use OCA\BookLibrary\Db\BookShareMapper;
 use OCA\BookLibrary\Service\LibraryException;
 use OCA\BookLibrary\Service\LibraryService;
+use OCA\BookLibrary\Service\ShareLookup;
 use OCA\BookLibrary\Service\ShareService;
 use OCP\App\IAppManager;
 use OCP\BackgroundJob\IJobList;
@@ -76,6 +77,7 @@ class ShareServiceTest extends TestCase {
 		$this->locking = $this->createMock(ILockingProvider::class);
 		$this->service = new ShareService(
 			$this->library,
+			new ShareLookup($this->shareManager, $userManager),
 			$this->shareManager,
 			$this->mapper,
 			$this->rootFolder,

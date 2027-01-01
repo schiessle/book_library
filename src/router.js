@@ -7,6 +7,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import AuthorsView from './views/AuthorsView.vue'
 import BookListView from './views/BookListView.vue'
 import HomeView from './views/HomeView.vue'
+import SharingView from './views/SharingView.vue'
 import UpNextView from './views/UpNextView.vue'
 
 export default createRouter({
@@ -23,6 +24,8 @@ export default createRouter({
 		{ path: '/shelf/:shelf', name: 'shelf', component: BookListView, props: true },
 		{ path: '/tag/:tagId', name: 'tag', component: BookListView, props: true },
 		{ path: '/format/:format', name: 'format', component: BookListView, props: true },
+		{ path: '/shared/with-you', name: 'sharedWithYou', component: SharingView },
+		{ path: '/shared/by-you', name: 'sharedByYou', component: SharingView },
 		{ path: '/authors', name: 'authors', component: AuthorsView },
 		{ path: '/author/:author', name: 'author', component: BookListView, props: true },
 		{ path: '/:pathMatch(.*)*', redirect: '/' },
